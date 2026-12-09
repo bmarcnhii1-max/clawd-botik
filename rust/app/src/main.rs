@@ -232,6 +232,7 @@ impl ClawdApp {
                 TrayAction::AiSettings => self.ai_settings.open(&self.pet.cfg),
                 TrayAction::SleepNow => self.pet.sleep_now(&mut events),
             TrayAction::Feed => self.pet.feed(&mut events),
+            TrayAction::Dance => self.pet.dance(&mut events),
                 TrayAction::Autostart(checked) => {
                     self.pet.cfg.set("autostart", serde_json::Value::from(checked));
                     config::save_config(&self.pet.cfg, &mut self.pet.config_path);

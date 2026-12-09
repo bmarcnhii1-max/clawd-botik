@@ -24,6 +24,7 @@ pub enum TrayAction {
     AiSettings,
     SleepNow,
     Feed,
+    Dance,
     Autostart(bool),
     Updates,
     Quit,
@@ -49,6 +50,7 @@ pub struct TrayItems {
     pub ai_settings: MenuItem,
     pub sleep_now: MenuItem,
     pub feed: MenuItem,
+    pub dance: MenuItem,
     pub autostart: CheckMenuItem,
     pub updates: MenuItem,
     pub quit: MenuItem,
@@ -102,6 +104,7 @@ impl Tray {
         let ai_settings = MenuItem::with_id("ai_settings", t.get("ai_settings"), true, None);
         let sleep_now = MenuItem::with_id("sleep_now", t.get("sleep_now"), true, None);
         let feed = MenuItem::with_id("feed", t.get("feed"), true, None);
+        let dance = MenuItem::with_id("dance", t.get("dance"), true, None);
         let autostart = CheckMenuItem::with_id("autostart", t.get("autostart"), true, cfg.get_bool("autostart"), None);
         let updates = MenuItem::with_id("updates", t.get("check_updates"), true, None);
         let quit = MenuItem::with_id("quit", t.get("quit"), true, None);
@@ -124,6 +127,7 @@ impl Tray {
             &ai_settings,
             &sleep_now,
             &feed,
+            &dance,
             &autostart,
             &updates,
             &quit,
@@ -160,6 +164,7 @@ impl Tray {
                 ai_settings,
                 sleep_now,
                 feed,
+                dance,
                 autostart,
                 updates,
                 quit,
@@ -209,6 +214,7 @@ impl Tray {
         items.ai_settings.set_text(t.get("ai_settings"));
         items.sleep_now.set_text(t.get("sleep_now"));
         items.feed.set_text(t.get("feed"));
+        items.dance.set_text(t.get("dance"));
         items.autostart.set_text(t.get("autostart"));
         items.autostart.set_checked(cfg.get_bool("autostart"));
         items.updates.set_text(t.get("check_updates"));
@@ -246,6 +252,7 @@ impl Tray {
                 "ai_settings" => TrayAction::AiSettings,
                 "sleep_now" => TrayAction::SleepNow,
                 "feed" => TrayAction::Feed,
+                "dance" => TrayAction::Dance,
                 "autostart" => TrayAction::Autostart(self.items.autostart.is_checked()),
                 "updates" => TrayAction::Updates,
                 "quit" => TrayAction::Quit,
