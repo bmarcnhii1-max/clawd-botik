@@ -545,6 +545,8 @@ impl Pet {
         }
         self.transient_start = 0.0;
         self.transient_until = 0.0;
+        self.hop_off = 0.0;
+        self.hop_vy = 0.0;
     }
 
     fn finish_transient(&mut self, now: f64) {
@@ -560,6 +562,8 @@ impl Pet {
         self.state = PetState::Idle;
         self.transient_start = 0.0;
         self.transient_until = 0.0;
+        self.hop_off = 0.0;
+        self.hop_vy = 0.0;
         self.next_action = now + rand::rng().random_range(2.5..5.0);
     }
 
@@ -1337,6 +1341,11 @@ impl Pet {
 
     pub fn sleep_now(&mut self, events: &mut Vec<PetEvent>) {
         self.state = PetState::Sleep;
+        self.transient_start = 0.0;
+        self.transient_until = 0.0;
+        self.hop_active = false;
+        self.hop_off = 0.0;
+        self.hop_vy = 0.0;
         self.last_interaction = 0.0;
         self.next_z = self.now + 0.6;
         self.next_dream = self.now + rand::rng().random_range(10.0..18.0);
@@ -1506,6 +1515,32 @@ mod tests {
         pet.tick(10.4, test_screen());
         assert_ne!(h1, pet.hop_off, "hop offset must follow the dance sine");
         assert!(!pet.hop_active, "dance owns hop_off, hop physics stays off");
+    }
+
+    #[test]
+    fn dance_finish_resets_hop_off() {
+        let mut pet = test_pet();
+        pet.now = 10.0;
+        let mut ev = Vec::new();
+        pet.dance(&mut ev);
+        for t in 1..70 {
+            pet.tick(10.0 + t as f64 * 0.05, test_screen());
+        }
+        assert!(!pet.is_transient());
+        assert_eq!(pet.hop_off, 0.0, "dance sine residue must not leak into idle");
+    }
+
+    #[test]
+    fn sleep_now_mid_dance_resets_hop_off() {
+        let mut pet = test_pet();
+        pet.now = 10.0;
+        let mut ev = Vec::new();
+        pet.dance(&mut ev);
+        pet.tick(10.2, test_screen());
+        assert_ne!(pet.hop_off, 0.0, "mid-dance offset expected");
+        pet.sleep_now(&mut ev);
+        assert_eq!(pet.state, PetState::Sleep);
+        assert_eq!(pet.hop_off, 0.0);
     }
 
     #[test]
