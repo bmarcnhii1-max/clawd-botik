@@ -1100,7 +1100,11 @@ impl Pet {
         if legs == "tuck" && squash != 0 {
             squash = 0;
         }
-        FrameKey::new(eyes, look, arms, legs, squash, blush, mouth)
+        if state == PetState::Idle && !self.hop_active && squash == 0 && now >= self.squash_until {
+            squash = ((now * 1.2) as i64 % 2) as i32;
+        }
+        let quirk = if state == PetState::Idle && now % 4.0 < 0.15 { 1 } else { 0 };
+        FrameKey::new(eyes, look, arms, legs, squash, blush, mouth).with_quirk(quirk)
     }
 
     pub fn rotation_value(&self) -> f64 {
@@ -1558,6 +1562,35 @@ mod tests {
         let love = get_phrases("ru").love;
         assert!(ev.iter().any(|e| matches!(e, PetEvent::Say(t, _) if love.contains(&t.as_str()))));
         assert!(pet.particles.iter().filter(|p| p.kind == "heart").count() >= 3);
+    }
+
+    #[test]
+    fn idle_breathing_alternates_squash() {
+        let mut pet = test_pet();
+        pet.state = PetState::Idle;
+        pet.hop_active = false;
+        pet.squash_until = 0.0;
+        pet.now = 10.0 / 1.2;
+        let a = pet.compose().squash;
+        pet.now = 11.0 / 1.2;
+        let b = pet.compose().squash;
+        assert_eq!(a, 0);
+        assert_eq!(b, 1);
+        pet.state = PetState::Press;
+        pet.now = 10.0 / 1.2;
+        assert_eq!(pet.compose().squash, 1);
+    }
+
+    #[test]
+    fn idle_quirk_twitches_periodically() {
+        let mut pet = test_pet();
+        pet.state = PetState::Idle;
+        pet.hop_active = false;
+        pet.squash_until = 0.0;
+        pet.now = 1.0;
+        assert_eq!(pet.compose().quirk, 0);
+        pet.now = 4.1;
+        assert_eq!(pet.compose().quirk, 1);
     }
 
     #[test]

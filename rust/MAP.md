@@ -4,9 +4,9 @@ Goal: a pure Rust desktop pet that does what the Python/PySide6 app does, plus m
 animations and a better Om Nom body. Original stays in the repo root as reference.
 
 ## Status
-- Phase: parity complete, GUI verified manually; next: extra animations + Om Nom look
+- Phase: parity + second change set complete (animations + Om Nom look)
 - Fallback rate: n/a (GUI app: no app-replay surface; see ADR-003)
-- Build: `cargo build` / `cargo test` (27 tests) / `cargo clippy` clean
+- Build: `cargo build` / `cargo test` (45 tests) / `cargo clippy` clean
 
 ## Units (state: open | claimed | done)
 | Unit | Rust module | State |
@@ -27,6 +27,9 @@ animations and a better Om Nom body. Original stays in the repo root as referenc
 - triple click opens the chat viewport
 - no rim/border around the overlay (DWM border color/rounding disabled, no
   shadow, window clamped to the screen); click-through toggles by sprite alpha
+- second change set: Om Nom horns/rounder body/eye highlights verified by
+  screenshot; drag still exact (-90px synthetic) after all animation changes;
+  eat/dance/yawn/sneeze/love logic pinned by unit tests (45 total)
 
 ## Open questions
 - (none)

@@ -42,11 +42,17 @@ pub struct FrameKey {
     pub squash: i32,
     pub blush: bool,
     pub mouth: Option<&'static str>,
+    pub quirk: i32,
 }
 
 impl FrameKey {
     pub fn new(eyes: &'static str, look: i32, arms: &'static str, legs: &'static str, squash: i32, blush: bool, mouth: Option<&'static str>) -> Self {
-        Self { eyes, look, arms, legs, squash, blush, mouth }
+        Self { eyes, look, arms, legs, squash, blush, mouth, quirk: 0 }
+    }
+
+    pub fn with_quirk(mut self, quirk: i32) -> Self {
+        self.quirk = quirk;
+        self
     }
 }
 
@@ -182,7 +188,7 @@ pub fn render_frame(key: FrameKey, unit: u32, body_color: u32, eye_color: u32, s
 }
 
 fn render_claw_frame(key: FrameKey, unit: u32, body_color: u32, eye_color: u32) -> Pixmap {
-    let FrameKey { eyes, look, arms, legs, squash, blush, mouth } = key;
+    let FrameKey { eyes, look, arms, legs, squash, blush, mouth, quirk } = key;
     let blush_color = mix_color(body_color, 0xFFFF4F79, 0.5);
     let (width, height) = sprite_size(unit);
     let mut canvas = Canvas::new(width, height);
@@ -235,9 +241,9 @@ fn render_claw_frame(key: FrameKey, unit: u32, body_color: u32, eye_color: u32) 
                 px(canvas, right as f32, (top + 3) as f32, (right + 1) as f32, (top + 5) as f32, body_color);
             }
         } else if side < 0 {
-            px(canvas, (left - 2) as f32, (top + 3) as f32, left as f32, (top + 5) as f32, body_color);
+            px(canvas, (left - 2) as f32, (top + 3 - quirk) as f32, left as f32, (top + 5 - quirk) as f32, body_color);
         } else {
-            px(canvas, right as f32, (top + 3) as f32, (right + 2) as f32, (top + 5) as f32, body_color);
+            px(canvas, right as f32, (top + 3 - quirk) as f32, (right + 2) as f32, (top + 5 - quirk) as f32, body_color);
         }
     };
 
@@ -305,7 +311,7 @@ fn render_claw_frame(key: FrameKey, unit: u32, body_color: u32, eye_color: u32) 
 }
 
 fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
-    let FrameKey { eyes, look, arms, legs, squash, blush: _, mouth } = key;
+    let FrameKey { eyes, look, arms, legs, squash, blush: _, mouth, quirk } = key;
     let u = unit as f32;
     let w = (18.0 * u) as u32;
     let h = (13.0 * u) as u32;
@@ -359,8 +365,9 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
     }
 
     // two little horns
+    let horn_dy = if quirk == 1 { 0.5 } else { 0.0 };
     for hx in [6.1f32, 10.4] {
-        let (x, y, w_, h_) = sq(hx, 0.2, 1.5, 2.2);
+        let (x, y, w_, h_) = sq(hx, 0.2 - horn_dy, 1.5, 2.2);
         if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
             canvas.fill(&p, &solid(body_col), Transform::identity(), None);
             canvas.stroke(&p, outline_soft, (0.4 * u).max(1.0));
@@ -613,6 +620,18 @@ mod tests {
             assert_eq!(pix.width(), 18 * 6);
             assert!(pix.data().iter().any(|b| *b != 0));
         }
+    }
+
+    #[test]
+    fn quirk_changes_the_rendered_frame() {
+        let pal = palette(6);
+        let base = FrameKey::new("open", 0, "normal", "stand", 0, false, None);
+        let a = render_frame(base, 3, pal.body, pal.eye, BodyShape::OmNom);
+        let b = render_frame(base.with_quirk(1), 3, pal.body, pal.eye, BodyShape::OmNom);
+        assert_ne!(a.data(), b.data());
+        let c = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::Claw);
+        let d = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None).with_quirk(1), 3, pal.body, pal.eye, BodyShape::Claw);
+        assert_ne!(c.data(), d.data());
     }
 
     #[test]
