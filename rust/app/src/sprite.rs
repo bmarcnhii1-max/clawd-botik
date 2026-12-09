@@ -326,6 +326,13 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
         "dangle" => (-10.0, -10.0),
         _ => (0.0, 0.0),
     };
+    // Om Nom has no arms in the SVG design: wave/up gestures lift the hind paws instead.
+    let (paw_dy_l, paw_dy_r) = match arms {
+        "up" => (paw_dy_l - 12.0, paw_dy_r - 12.0),
+        "wave1" => (paw_dy_l - 14.0, paw_dy_r),
+        "wave2" => (paw_dy_l, paw_dy_r - 14.0),
+        _ => (paw_dy_l, paw_dy_r),
+    };
     let (bump_dy_l, bump_dy_r) = match legs {
         "walk1" => (-4.0, 2.0),
         "walk2" => (2.0, -4.0),
@@ -631,7 +638,6 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
                 }
         }
     }
-    let _ = arms;
     canvas.pixmap
 }
 
@@ -767,6 +773,56 @@ mod tests {
         let c = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::Claw);
         let d = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None).with_quirk(1), 3, pal.body, pal.eye, BodyShape::Claw);
         assert_ne!(c.data(), d.data());
+    }
+
+    #[test]
+    fn omnom_arms_wave_lifts_paw() {
+        let pal = palette(6);
+        let base = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        let w1 = render_frame(FrameKey::new("open", 0, "wave1", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        let w2 = render_frame(FrameKey::new("open", 0, "wave2", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        let up = render_frame(FrameKey::new("open", 0, "up", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        assert_ne!(w1.data(), base.data(), "wave1 must differ");
+        assert_ne!(w2.data(), base.data(), "wave2 must differ");
+        assert_ne!(w1.data(), w2.data(), "wave1 vs wave2 must differ");
+        assert_ne!(up.data(), base.data(), "up arms must differ");
+    }
+
+    #[test]
+    fn omnom_svg_invariants_pinned() {
+        let pal = palette(6);
+        // squash keeps feet planted: last opaque row identical across squash values
+        let mut lasts = Vec::new();
+        for squash in [-1, 0, 1] {
+            let p = render_frame(FrameKey::new("open", 0, "normal", "stand", squash, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+            let wdt = p.width();
+            lasts.push((0..p.height()).rev().find(|y| (0..p.width()).any(|x| p.pixels()[(y * wdt + x) as usize].alpha() > 0)).unwrap());
+        }
+        assert!(lasts.iter().all(|l| *l == lasts[0]), "feet row must not depend on squash: {lasts:?}");
+        // closed-eye states carry no white fill in the top half
+        let count_white_top = |eyes: &'static str| -> usize {
+            let p = render_frame(FrameKey::new(eyes, 0, "normal", "stand", 0, false, None), 6, pal.body, pal.eye, BodyShape::OmNom);
+            let wdt = p.width();
+            (0..p.height() / 2).flat_map(|y| (0..p.width()).map(move |x| (x, y))).filter(|(x, y)| { let px = p.pixels()[(y * wdt + x) as usize]; px.red() > 240 && px.green() > 240 && px.blue() > 240 }).count()
+        };
+        assert!(count_white_top("open") > 100, "open eyes sanity");
+        for eyes in ["blink", "sleep", "happy"] {
+            assert_eq!(count_white_top(eyes), 0, "{eyes} must not fill eye whites");
+        }
+        // sleeping pet draws no mouth: no mouth-dark pixels in the lower face
+        let count_mouth_dark = |eyes: &'static str| -> usize {
+            let p = render_frame(FrameKey::new(eyes, 0, "normal", "stand", 0, false, None), 6, pal.body, pal.eye, BodyShape::OmNom);
+            let wdt = p.width();
+            (p.height() * 55 / 100..p.height()).flat_map(|y| (0..p.width()).map(move |x| (x, y))).filter(|(x, y)| { let px = p.pixels()[(y * wdt + x) as usize]; let (r, g, b) = (px.red() as i32, px.green() as i32, px.blue() as i32); px.alpha() > 150 && (60..=130).contains(&r) && g < 50 && b < 45 }).count()
+        };
+        assert!(count_mouth_dark("open") > 200, "open mouth sanity");
+        assert_eq!(count_mouth_dark("sleep"), 0, "sleeping pet must not draw a mouth");
+        // legs states move paws/feet visibly
+        let stand = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        for legs in ["walk1", "walk2", "dangle"] {
+            let p = render_frame(FrameKey::new("open", 0, "normal", legs, 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+            assert_ne!(p.data(), stand.data(), "legs={legs} must differ from stand");
+        }
     }
 
     #[test]
