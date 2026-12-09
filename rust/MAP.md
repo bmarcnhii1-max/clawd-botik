@@ -1,7 +1,7 @@
 # MAP - Clawd Desktop Pet: full port to Rust
 
-Goal: a pure Rust desktop pet that does what the Python/PySide6 app does, plus more
-animations and a better Om Nom body. Original stays in the repo root as reference.
+Goal: a pure Rust desktop pet that does everything the original app did, plus more
+animations and a better Om Nom body. The original app is kept locally only and is no longer tracked in this repo.
 
 ## Status
 - Phase: parity + second change set complete (animations + Om Nom look)
@@ -11,15 +11,15 @@ animations and a better Om Nom body. Original stays in the repo root as referenc
 ## Units (state: open | claimed | done)
 | Unit | Rust module | State |
 |---|---|---|
-| i18n.py | rust/app/src/i18n.rs | done |
-| phrases.py | rust/app/src/phrases.rs | done |
-| config.py | rust/app/src/config.rs | done |
-| sprite.py | rust/app/src/sprite.rs | done |
-| ai_client.py | rust/app/src/ai_client.rs | done |
-| bubble.py | rust/app/src/bubble.rs | done |
-| dialogs.py | rust/app/src/dialogs.rs | done |
-| pet_window.py | rust/app/src/pet.rs | done |
-| main.py | rust/app/src/main.rs + tray.rs | done |
+| i18n | rust/app/src/i18n.rs | done |
+| phrases | rust/app/src/phrases.rs | done |
+| config | rust/app/src/config.rs | done |
+| sprite | rust/app/src/sprite.rs | done |
+| ai_client | rust/app/src/ai_client.rs | done |
+| bubble | rust/app/src/bubble.rs | done |
+| dialogs | rust/app/src/dialogs.rs | done |
+| pet_window | rust/app/src/pet.rs | done |
+| main | rust/app/src/main.rs + tray.rs | done |
 
 ## Verified manually
 - pet renders in a transparent always-on-top overlay, tray menu works

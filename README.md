@@ -6,63 +6,56 @@
 
 # Clawd — Desktop AI Pet
 
-A delightful pixel pet for your Windows or Linux desktop. Watch it walk, sleep, and dream. Interact with it through clicks and drags. Chat with it using any OpenAI-compatible AI API or a local Ollama model.
+A delightful pixel pet for your Windows desktop. Watch it walk, sleep, yawn, sneeze, and dream. Interact with it through clicks and drags. Chat with it using any OpenAI-compatible AI API or a local Ollama model.
+
+Starting with v1.1.0, Clawd is written in Rust (egui) and ships as a single portable `Clawd.exe` with no runtime dependencies. Your existing `config.json` keeps working.
 
 ## Features
 
-- Transparent always-on-top pixel pet with smooth animations
+- Transparent always-on-top pixel pet with smooth animations: breathing, paw waves, random dance, sneeze, yawn, sleep dreams
 - Full interaction support: drag, throw, pet, and tap
 - Physics simulation: gravity, autonomous walking, sleeping, and dream bubbles
-- Seven customizable color palettes and four size options, including a round Om Nom body shape
+- Nine color palettes and four size options, including the round Om Nom body shape (closed-mouth smile by default; open mouth only while yawning or eating)
 - Multi-language UI: English, Russian, Ukrainian
 - AI-powered chat with conversation history
 - Cloud AI mode: works with any OpenAI-compatible API endpoint
 - Local AI mode: run privately with Ollama (fast replies, no extended thinking)
 - System tray integration with single-instance protection
-- Optional Windows executable (no autostart, portable)
+- Optional autostart, click-through mode, and update checker
 
 ## Requirements
 
-- **OS**: Windows 10/11 or Linux (X11 recommended; Wayland works via XWayland)
-- **Python**: 3.10 or later (tested up to 3.14)
-- **Ollama**: Optional, only needed if you want to use local AI models
+- **OS**: Windows 10/11 (primary platform, fully tested). Linux builds from source with the Rust toolchain (egui/winit, X11/Wayland) are less tested.
+- **Rust**: only needed to build from source (stable toolchain via [rustup](https://rustup.rs))
+- **Ollama**: optional, only needed for local AI models
 
 ## Quick Start (Windows)
 
+**Option A — download and run** (no build needed):
+
+Download `Clawd.exe` from the [latest release](https://github.com/bmarcnhii1-max/clawd-botik/releases/latest) and run it.
+
+**Option B — build from source:**
+
 ```powershell
-# Create and activate virtual environment
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Run Clawd
-python main.py
-```
-
-**Alternative:** After installing dependencies, simply run:
-```powershell
-run.bat
+git clone https://github.com/bmarcnhii1-max/clawd-botik.git
+cd clawd-botik\rust\app
+cargo build --release
+.\target\release\app.exe
 ```
 
 ## Quick Start (Linux)
 
-X11 fully tested; Wayland via XWayland (`QT_QPA_PLATFORM=xcb`). `build.bat`/`setup_local_model.ps1` are Windows-only (Ollama: official installer; `config.py`/`.env` are the same).
+Build from source (needs a Rust toolchain plus the usual winit/egui system libraries for X11/Wayland):
 
 ```bash
-# Debian/Ubuntu deps (skip on Fedora/GNOME — libs already present)
-sudo apt install -y python3-venv python3-pip libgl1 libegl1 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0
-
-# Run (Bazzite 44 tested, GNOME Wayland, Python 3.14)
-git clone https://github.com/bmarcnhii1-max/clawd-botik.git && cd clawd-botik
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && chmod +x run.sh
-QT_QPA_PLATFORM=xcb ./run.sh   # without QT_QPA_PLATFORM on plain X11
-
-# Update
-git pull && pip install -r requirements.txt && ./run.sh
+git clone https://github.com/bmarcnhii1-max/clawd-botik.git
+cd clawd-botik/rust/app
+cargo build --release
+./target/release/app
 ```
+
+Update later with `git pull` and rebuild. Windows-only helper scripts (`setup_local_model.ps1`) are skipped on Linux; install Ollama from its official installer instead. `config.json` and `.env` work the same on all platforms.
 
 Pet tiny/wrong shape? Right-click → **Size** (Large) + **Color** → **Om Nom**.
 
@@ -126,41 +119,31 @@ Then set `ai_local_model` to `gemma4:e2b` in `config.json`, and select **AI mode
 
 ## Building a Windows Executable
 
-### Full build
-
 ```powershell
-pip install -r requirements-dev.txt
-build.bat
+cd rust\app
+cargo build --release
 ```
 
-Output: `dist\Clawd.exe` (standalone executable)
+Output: `rust\app\target\release\app.exe` (~12 MB single file, no runtime dependencies). Rename it to `Clawd.exe` for distribution.
 
 **Note:** Models, `config.json`, `.env`, and build artifacts are *not* bundled—keep them in the same directory as the executable.
 
-### Fast build (for development)
-
-```powershell
-build.bat fast
-```
-
-This reuses the PyInstaller cache and builds a one-folder app (`dist\Clawd\Clawd.exe`) for quicker iterations.
-
 ## Project Structure
 
-| File | Purpose |
+| Path | Purpose |
 |------|---------|
-| `main.py` | Entry point, system tray menu, single-instance protection |
-| `pet_window.py` | Pet behavior, animations, physics, drag/shake handling |
-| `sprite.py` | Pixel sprite frames and color palettes |
-| `bubble.py` | Speech bubbles and dream visualizations |
-| `dialogs.py` | Chat window and settings UI |
-| `ai_client.py` | HTTP client for OpenAI-compatible APIs |
-| `config.py` | Configuration management and `.env` loading |
-| `i18n.py` | Internationalization (language support) |
-| `phrases.py` | Pet dialogue, dreams, and AI system prompts |
+| `rust/app/src/main.rs` | Entry point, tray menu wiring, single-instance protection |
+| `rust/app/src/pet.rs` | Pet behavior, animations, physics, drag/shake handling |
+| `rust/app/src/sprite.rs` | Sprite frames, palettes, Om Nom SVG paths |
+| `rust/app/src/bubble.rs` | Speech bubbles and dream visualizations |
+| `rust/app/src/dialogs.rs` | Chat window and settings UI |
+| `rust/app/src/ai_client.rs` | HTTP client for OpenAI-compatible APIs |
+| `rust/app/src/config.rs` | Configuration management and `.env` loading |
+| `rust/app/src/i18n.rs` | Internationalization (language support) |
+| `rust/app/src/phrases.rs` | Pet dialogue, dreams, and AI system prompts |
+| `rust/app/src/tray.rs` | System tray icon and menu |
+| `rust/app/src/platform.rs` | Windows integration (cursor, work area, DWM, autostart) |
 | `setup_local_model.ps1` | Helper script for local Ollama model setup (Windows) |
-| `run.sh` | Linux launcher script |
-| `build.bat` | PyInstaller build automation (Windows) |
 
 ## Code Signing
 
@@ -181,17 +164,16 @@ Clawd is applying to the SignPath Foundation for free code signing of Windows re
 ## Testing
 
 ```powershell
-pip install -r requirements-dev.txt
-$env:QT_QPA_PLATFORM = "offscreen"
-python -m pytest tests -q
-python -m py_compile ai_client.py bubble.py config.py dialogs.py i18n.py main.py make_icon.py pet_window.py phrases.py sprite.py
+cd rust\app
+cargo test
+cargo clippy
 ```
 
 Config is stored in `%APPDATA%/Clawd` (Windows) or `~/.config/clawd` (Linux); a legacy `config.json` next to the exe is still honoured for portability. Override with `--config <path>` or `CLAWD_CONFIG=<path>`.
 
 ## Contributing
 
-This is a solo hobby project. Feel free to fork and modify for personal use!
+This is a solo hobby project. Feel free to fork and modify for personal use! See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-09
+- Written in Rust (egui): single portable Clawd.exe, zero runtime dependencies
+- Om Nom redrawn from SVG (single-contour body, closed default mouth); new animations: breathing, random dance/sneeze, yawn, paw-wave gestures
+- Fixed transparent-window rim: DWM border, drop shadow, white top line, off-screen window clamping
+- Slimmer tray menu; existing config.json stays compatible
+
 ## Unreleased
 - P0 hygiene: untrack .env, secret-scan, pytest harness, config in %APPDATA% + --config
 - P1 chat: history view, multiline input, copy, max_tokens/temperature UI, test connection, persona presets

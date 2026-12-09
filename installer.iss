@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8A3B2C1D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}
 AppName=Clawd
-AppVersion=1.0.9
+AppVersion=1.1.0
 DefaultDirName={autopf}\Clawd
 DefaultGroupName=Clawd
 DisableProgramGroupPage=yes
@@ -19,7 +19,7 @@ Name: "en"; MessagesFile: "compiler:Languages\English.isl"
 Name: "desktopicon"; Description: "Create desktop shortcut"; GroupDescription: "Additional icons:"
 
 [Files]
-Source: "dist\Clawd.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "rust\app\target\release\app.exe"; DestDir: "{app}"; DestName: "Clawd.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Clawd"; Filename: "{app}\Clawd.exe"

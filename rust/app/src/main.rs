@@ -559,7 +559,7 @@ impl eframe::App for ClawdApp {
                 let galley = painter.layout(self.bubble.text.clone(), FontId::new(10.0, FontFamily::Proportional), color, bubble::MAX_TEXT_WIDTH);
                 let text_w = galley.size().x.min(bubble::MAX_TEXT_WIDTH);
                 let text_h = galley.size().y.min(bubble::MAX_TEXT_HEIGHT);
-                // Same min/max clamping as BubbleWindow._resize_to_text in Python.
+                // Same min/max clamping as the original bubble resize.
                 let w = (text_w + bubble::PADDING_X * 2.0 + 6.0)
                     .clamp(70.0, bubble::MAX_TEXT_WIDTH + bubble::PADDING_X * 2.0 + 6.0);
                 let h = (text_h + bubble::PADDING_Y * 2.0 + 4.0)

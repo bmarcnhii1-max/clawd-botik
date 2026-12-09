@@ -1,4 +1,4 @@
-//! Port of i18n.py - UI strings for ru/uk/en with fallback to ru.
+//! UI strings for ru/uk/en with fallback to ru.
 
 pub struct Lang {
     pub code: &'static str,
