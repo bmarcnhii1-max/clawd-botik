@@ -103,6 +103,8 @@ static RU: Lang = Lang {
         ("mute", "Без звука"),
         ("update_check", "Проверять обновления"),
         ("check_updates", "Проверить обновления"),
+            ("feed", "Покормить"),
+        ("dance", "Танец"),
     ],
 };
 
@@ -186,6 +188,8 @@ static UK: Lang = Lang {
         ("mute", "Без звуку"),
         ("update_check", "Перевіряти оновлення"),
         ("check_updates", "Перевірити оновлення"),
+            ("feed", "Годувати"),
+        ("dance", "Танець"),
     ],
 };
 
@@ -269,6 +273,8 @@ static EN: Lang = Lang {
         ("mute", "Mute"),
         ("update_check", "Check for updates"),
         ("check_updates", "Check for updates"),
+            ("feed", "Feed"),
+        ("dance", "Dance"),
     ],
 };
 
