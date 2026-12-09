@@ -318,17 +318,16 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
     let white_col = 0xFFFFFFFF;
     let pupil_col = 0xFF1A1A1A;
     let mouth_col = 0xFF3E2A1A;
-    let leaf_col = mix_color(body_color, 0xFFFFFFFF, 0.25);
     let look = look.clamp(-1, 1);
 
     let sq = |vx: f32, vy: f32, vw: f32, vh: f32| (vx * u, vy * u, vw * u, vh * u);
 
     let (bw, bh, by) = if squash > 0 {
-        (15.0, 8.2, 2.8)
+        (15.2, 8.6, 2.6)
     } else if squash < 0 {
-        (13.0, 10.0, 1.8)
+        (13.4, 10.6, 1.4)
     } else {
-        (14.0, 9.2, 2.2)
+        (14.4, 9.8, 1.9)
     };
     let bx = (18.0 - bw) / 2.0;
     let foot_dy = match legs {
@@ -345,13 +344,27 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
         }
     }
 
-    // sprout: thin stem + single leaf (Om Nom style)
-    let (sx, sy, sw, sh) = sq(8.7, 0.6, 0.6, 1.9);
-    canvas.rect(sx, sy, sw, sh, body_col);
-    let leaf = ellipse_path(0.0, 0.0, 1.5 * u, 0.6 * u);
-    if let Some(p) = leaf {
-        let tr = Transform::from_rotate_at(-18.0, 9.0 * u, 0.7 * u).post_translate(9.0 * u, 0.7 * u);
-        canvas.fill(&p, &solid(leaf_col), tr, None);
+    // stubby arms peeking from the sides
+    let arm_dy = match arms {
+        "up" => -1.4,
+        "wave1" | "wave2" => -0.9,
+        "tuck" => 0.9,
+        _ => 0.0,
+    };
+    for ax in [bx + 0.1, bx + bw - 1.3] {
+        let (x, y, w_, h_) = sq(ax, by + bh * 0.52 + arm_dy, 1.2, 1.9);
+        if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
+            canvas.fill(&p, &solid(body_col), Transform::identity(), None);
+        }
+    }
+
+    // two little horns
+    for hx in [6.1f32, 10.4] {
+        let (x, y, w_, h_) = sq(hx, 0.2, 1.5, 2.2);
+        if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
+            canvas.fill(&p, &solid(body_col), Transform::identity(), None);
+            canvas.stroke(&p, outline_soft, (0.4 * u).max(1.0));
+        }
     }
 
     // body
@@ -419,6 +432,8 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
                 if let Some(p) = ellipse_path(ppx + ppw / 2.0, ppy + pph / 2.0, ppw / 2.0, pph / 2.0) {
                     canvas.fill(&p, &solid(pupil_col), Transform::identity(), None);
                 }
+                let (hx, hy, hw, hh) = sq(px - 0.62, py - 0.62, 0.45, 0.45);
+                canvas.rect(hx, hy, hw, hh, white_col);
                 if eyes == "angry" {
                     let mut pb = PathBuilder::new();
                     if cx < 9.0 {
@@ -595,6 +610,19 @@ mod tests {
             let pix = render_frame(key("open"), 6, p.body, p.eye, body_shape(idx));
             assert_eq!(pix.width(), 18 * 6);
             assert!(pix.data().iter().any(|b| *b != 0));
+        }
+    }
+
+    #[test]
+    fn omnom_look_renders_at_all_sizes() {
+        let pal = palette(6);
+        for unit in [1, 2, 3] {
+            for eyes in ["open", "blink", "happy", "sleep", "dizzy", "surprised", "angry"] {
+                let p = render_frame(FrameKey::new(eyes, 0, "normal", "stand", 0, false, None), unit, pal.body, pal.eye, BodyShape::OmNom);
+                assert!(p.width() > 0 && p.height() > 0);
+                let opaque = p.pixels().iter().filter(|px| px.alpha() > 0).count();
+                assert!(opaque > (20 * unit * unit) as usize, "Om Nom too empty at unit {unit} eyes {eyes}");
+            }
         }
     }
 
