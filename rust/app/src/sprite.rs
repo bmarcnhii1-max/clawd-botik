@@ -319,6 +319,9 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
 
     let outline_col = 0xFF2A4223;
     let outline_soft = 0xFF23331F;
+    let outline = 0xFF1E3B07;
+    let paw_col = mix_color(body_color, 0xFF76B516, 0.55);
+    let cheek_col = mix_color(body_color, 0xFFA2DE35, 0.7);
     let body_col = body_color;
     let shade_col = mix_color(body_color, 0xFF1E3A1A, 0.22);
     let white_col = 0xFFFFFFFF;
@@ -328,66 +331,128 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
 
     let sq = |vx: f32, vy: f32, vw: f32, vh: f32| (vx * u, vy * u, vw * u, vh * u);
 
-    let (bw, bh, by) = if squash > 0 {
-        (15.2, 8.6, 2.6)
-    } else if squash < 0 {
-        (13.4, 10.6, 1.4)
-    } else {
-        (14.4, 9.8, 1.9)
+    // User SVG (400x400, bbox x48..352 y38..344) -> canvas px, uniform scale,
+    // horizontally centered; squash scales Y around the bottom edge (feet planted).
+    let s = 13.0 * u / 306.0;
+    let ox = (18.0 * u - 304.0 * s) / 2.0;
+    let hpx = 13.0 * u;
+    let k = if squash > 0 { 0.88 } else if squash < 0 { 1.10 } else { 1.0 };
+    let t = |x: f32, y: f32| -> (f32, f32) {
+        let uy = (y - 38.0) * s;
+        ((x - 48.0) * s + ox, hpx - (hpx - uy) * k)
     };
-    let bx = (18.0 - bw) / 2.0;
-    let foot_dy = match legs {
-        "tuck" => 0.5,
-        "dangle" => -0.5,
-        _ => 0.0,
+    let wdt = |w: f32| -> f32 { (w * s).max(1.0) };
+    let (paw_dy_l, paw_dy_r) = match legs {
+        "walk1" => (-5.0, 4.0),
+        "walk2" => (4.0, -5.0),
+        "tuck" => (10.0, 10.0),
+        "dangle" => (-10.0, -10.0),
+        _ => (0.0, 0.0),
     };
+    let (bump_dy_l, bump_dy_r) = match legs {
+        "walk1" => (-4.0, 2.0),
+        "walk2" => (2.0, -4.0),
+        "tuck" => (-6.0, -6.0),
+        "dangle" => (5.0, 5.0),
+        _ => (0.0, 0.0),
+    };
+    let tip_dy = if quirk == 1 { -10.0 } else { 0.0 };
 
-    // feet (behind body, small ovals)
-    for fx in [5.0, 10.6] {
-        let (x, y, w_, h_) = sq(fx, 11.0 + foot_dy, 2.8, 1.6);
-        if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
-            canvas.fill(&p, &solid(body_col), Transform::identity(), None);
+    // hind bent paws at the lower sides (behind body), fold arcs on top
+    for (dy, flip) in [(paw_dy_l, false), (paw_dy_r, true)] {
+        let mx = |x: f32| if flip { 400.0 - x } else { x };
+        let mut pb = PathBuilder::new();
+        let (x0, y0) = t(mx(96.0), 276.0 + dy);
+        pb.move_to(x0, y0);
+        for pts in [(64.0, 282.0, 48.0, 302.0, 56.0, 322.0), (64.0, 338.0, 92.0, 336.0, 114.0, 326.0)] {
+            let (a, b) = t(mx(pts.0), pts.1 + dy);
+            let (c, d) = t(mx(pts.2), pts.3 + dy);
+            let (e, f) = t(mx(pts.4), pts.5 + dy);
+            pb.cubic_to(a, b, c, d, e, f);
+        }
+        pb.close();
+        if let Some(p) = pb.finish() {
+            canvas.fill(&p, &solid(paw_col), Transform::identity(), None);
+            canvas.stroke(&p, outline, wdt(9.0));
+        }
+        let mut fb = PathBuilder::new();
+        let (x0, y0) = t(mx(70.0), 318.0 + dy);
+        fb.move_to(x0, y0);
+        let (a, b) = t(mx(70.0), 303.0 + dy);
+        let (c, d) = t(mx(82.0), 295.0 + dy);
+        let (e, f) = t(mx(95.0), 299.0 + dy);
+        fb.cubic_to(a, b, c, d, e, f);
+        if let Some(p) = fb.finish() {
+            canvas.stroke(&p, outline, wdt(6.0));
         }
     }
 
-    // stubby arms peeking from the sides
-    let arm_dy = match arms {
-        "up" => -1.4,
-        "wave1" | "wave2" => -0.9,
-        "tuck" => 0.9,
-        _ => 0.0,
+    // single closed path: antenna bean + squat body + front feet bumps (user SVG)
+    let body_path = {
+        let mut pb = PathBuilder::new();
+        let (x0, y0) = t(191.0, 106.0);
+        pb.move_to(x0, y0);
+        let segs: [(f32, f32, f32, f32, f32, f32); 13] = [
+            (189.0, 80.0, 198.0, 52.0, 219.0, 44.0 + tip_dy),
+            (235.0, 38.0 + tip_dy, 248.0, 51.0 + tip_dy, 241.0, 66.0 + tip_dy),
+            (235.0, 78.0, 216.0, 76.0, 208.0, 89.0),
+            (205.0, 95.0, 206.0, 102.0, 208.0, 106.0),
+            (266.0, 112.0, 314.0, 154.0, 327.0, 208.0),
+            (336.0, 245.0, 328.0, 286.0, 304.0, 308.0),
+            (302.0, 327.0 + bump_dy_r, 297.0, 344.0 + bump_dy_r, 273.0, 344.0 + bump_dy_r),
+            (249.0, 344.0 + bump_dy_r, 247.0, 326.0 + bump_dy_r, 245.0, 314.0),
+            (218.0, 322.0, 182.0, 322.0, 155.0, 314.0),
+            (153.0, 326.0 + bump_dy_l, 151.0, 344.0 + bump_dy_l, 127.0, 344.0 + bump_dy_l),
+            (103.0, 344.0 + bump_dy_l, 98.0, 327.0 + bump_dy_l, 96.0, 308.0),
+            (72.0, 286.0, 64.0, 245.0, 73.0, 208.0),
+            (86.0, 154.0, 134.0, 112.0, 191.0, 106.0),
+        ];
+        for seg in segs {
+            let (a, b) = t(seg.0, seg.1);
+            let (c, d) = t(seg.2, seg.3);
+            let (e, f) = t(seg.4, seg.5);
+            pb.cubic_to(a, b, c, d, e, f);
+        }
+        pb.close();
+        pb.finish().expect("body path")
     };
-    for ax in [bx + 0.1, bx + bw - 1.3] {
-        let (x, y, w_, h_) = sq(ax, by + bh * 0.52 + arm_dy, 1.2, 1.9);
-        if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
-            canvas.fill(&p, &solid(body_col), Transform::identity(), None);
-        }
-    }
-
-    // two little horns
-    let horn_dy = if quirk == 1 { 0.5 } else { 0.0 };
-    for hx in [6.1f32, 10.4] {
-        let (x, y, w_, h_) = sq(hx, 0.2 - horn_dy, 1.5, 2.2);
-        if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
-            canvas.fill(&p, &solid(body_col), Transform::identity(), None);
-            canvas.stroke(&p, outline_soft, (0.4 * u).max(1.0));
-        }
-    }
-
-    // body
-    let body_path = ellipse_path(bx * u + bw * u / 2.0, by * u + bh * u / 2.0, bw * u / 2.0, bh * u / 2.0).expect("body");
     canvas.fill(&body_path, &solid(body_col), Transform::identity(), None);
 
-    // bottom shade under mouth, clipped to the body ellipse
+    // light cheek highlights (inside body)
+    for seg in [
+        [(86.0, 206.0), (92.0, 178.0), (102.0, 162.0), (114.0, 152.0), (106.0, 172.0), (102.0, 192.0), (102.0, 212.0)],
+        [(314.0, 206.0), (308.0, 178.0), (298.0, 162.0), (286.0, 152.0), (294.0, 172.0), (298.0, 192.0), (298.0, 212.0)],
+    ] {
+        let mut pb = PathBuilder::new();
+        let (x0, y0) = t(seg[0].0, seg[0].1);
+        pb.move_to(x0, y0);
+        let (a, b) = t(seg[1].0, seg[1].1);
+        let (c, d) = t(seg[2].0, seg[2].1);
+        let (e, f) = t(seg[3].0, seg[3].1);
+        pb.cubic_to(a, b, c, d, e, f);
+        let (a, b) = t(seg[4].0, seg[4].1);
+        let (c, d) = t(seg[5].0, seg[5].1);
+        let (e, f) = t(seg[6].0, seg[6].1);
+        pb.cubic_to(a, b, c, d, e, f);
+        pb.close();
+        if let Some(p) = pb.finish() {
+            canvas.fill(&p, &solid(cheek_col), Transform::identity(), None);
+        }
+    }
+    let (ahx, ahy) = t(225.0, 54.0 + tip_dy);
+    if let Some(p) = ellipse_path(ahx, ahy, 8.0 * s, 5.0 * s) {
+        canvas.fill(&p, &solid(mix_color(body_color, 0xFFB2EB4B, 0.8)), Transform::identity(), None);
+    }
+
+    // bottom shade clipped to the body silhouette
     let mut mask = Mask::new(w.max(1), h.max(1)).expect("mask");
     mask.fill_path(&body_path, FillRule::Winding, true, Transform::identity());
-    let (shx, shy, shw, shh) = sq(bx, by + bh * 0.55, bw, bh);
-    if let Some(shade) = ellipse_path(shx + shw / 2.0, shy + shh / 2.0, shw / 2.0, shh / 2.0) {
+    if let Some(shade) = ellipse_path(9.0 * u, 11.4 * u, 7.5 * u, 3.0 * u) {
         canvas.fill(&shade, &solid(shade_col), Transform::identity(), Some(&mask));
     }
 
-    // outline
-    canvas.stroke(&body_path, outline_soft, (0.55 * u).max(1.0));
+    // thick cartoon outline
+    canvas.stroke(&body_path, outline, wdt(10.0));
 
     // eyes
     let (mut ew, mut eh) = (4.9f32, 3.9f32);
@@ -632,6 +697,27 @@ mod tests {
         let c = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::Claw);
         let d = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None).with_quirk(1), 3, pal.body, pal.eye, BodyShape::Claw);
         assert_ne!(c.data(), d.data());
+    }
+
+    #[test]
+    fn omnom_svg_silhouette_renders() {
+        let pal = palette(6);
+        for unit in [1u32, 2, 3] {
+            for squash in [-1, 0, 1] {
+                let k = FrameKey::new("open", 0, "normal", "stand", squash, false, None);
+                let p = render_frame(k, unit, pal.body, pal.eye, BodyShape::OmNom);
+                let opaque = p.pixels().iter().filter(|px| px.alpha() > 0).count();
+                assert!(opaque > (30 * unit * unit) as usize, "too empty unit={unit} squash={squash}");
+                let wdt = p.width();
+                let last = (0..p.height()).rev().find(|y| (0..p.width()).any(|x| p.pixels()[(y * wdt + x) as usize].alpha() > 0)).unwrap();
+                assert!(last >= p.height() - 2 * unit, "feet must reach bottom squash={squash} unit={unit} last={last} h={}", p.height());
+            }
+        }
+        // antenna covers top-center (old two-horn version had a gap there)
+        let p = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        let wdt = p.width();
+        let hit = (26..30).any(|x| (0..3).any(|y| p.pixels()[(y * wdt + x) as usize].alpha() > 0));
+        assert!(hit, "antenna must cover top-center");
     }
 
     #[test]
