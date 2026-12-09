@@ -428,6 +428,9 @@ impl Pet {
         }
         self.next_action = now + rand::rng().random_range(3.5..9.0);
         self.maybe_think_aloud(now, events);
+        if self.maybe_playful(now, events) {
+            return;
+        }
 
         if !self.cfg.get_bool("wander") {
             self.look = *[-1, 0, 1].get(rand::rng().random_range(0..3)).unwrap_or(&0);
@@ -561,6 +564,10 @@ impl Pet {
             PetState::Dance => {
                 let phase = (now - self.transient_start) * std::f64::consts::TAU * 1.5;
                 self.hop_off = phase.sin() * self.unit as f64 * 18.0;
+                if now >= self.squash_until {
+                    self.squash_until = now + 1.0 / 3.0;
+                    self.spawn_particle("spark");
+                }
             }
             PetState::Eat if now >= self.squash_until => {
                 self.squash_until = now + 0.09;
@@ -1259,6 +1266,32 @@ impl Pet {
         }
     }
 
+    pub fn dance(&mut self, events: &mut Vec<PetEvent>) {
+        if self.start_transient(PetState::Dance, 3.0) {
+            self.say("dance", events);
+        }
+    }
+
+    fn maybe_playful(&mut self, now: f64, events: &mut Vec<PetEvent>) -> bool {
+        let _ = now;
+        if !self.cfg.get_bool("playful") {
+            return false;
+        }
+        let roll = rand::rng().random::<f64>();
+        if roll < 0.072 {
+            self.dance(events);
+            self.state == PetState::Dance
+        } else if roll < 0.12 {
+            let started = self.start_transient(PetState::Sneeze, 0.6);
+            if started {
+                self.say("sneeze", events);
+            }
+            started
+        } else {
+            false
+        }
+    }
+
     pub fn greet(&mut self, events: &mut Vec<PetEvent>) {
         self.hop(self.unit as f64 * 55.0);
         self.say("hello", events);
@@ -1421,5 +1454,32 @@ mod tests {
         pet.state = PetState::Drag;
         pet.feed(&mut ev);
         assert_eq!(pet.state, PetState::Drag);
+    }
+
+    #[test]
+    fn dance_bounces_hop_off() {
+        let mut pet = test_pet();
+        pet.now = 10.0;
+        let mut ev = Vec::new();
+        pet.dance(&mut ev);
+        assert_eq!(pet.state, PetState::Dance);
+        pet.tick(10.1, test_screen());
+        let h1 = pet.hop_off;
+        pet.tick(10.4, test_screen());
+        assert_ne!(h1, pet.hop_off, "hop offset must follow the dance sine");
+        assert!(!pet.hop_active, "dance owns hop_off, hop physics stays off");
+    }
+
+    #[test]
+    fn playful_off_never_triggers_dance() {
+        let mut pet = test_pet();
+        pet.cfg.set("playful", Value::from(false));
+        pet.cfg.set("wander", Value::from(false));
+        pet.now = 10.0;
+        for t in 1..200 {
+            pet.next_action = 0.0;
+            pet.tick(10.0 + t as f64 * 0.05, test_screen());
+            assert!(!matches!(pet.state, PetState::Dance | PetState::Sneeze));
+        }
     }
 }
