@@ -509,6 +509,9 @@ impl Pet {
     }
 
     pub fn hop(&mut self, strength: f64) {
+        if !self.cfg.get_bool("hop") {
+            return;
+        }
         if !matches!(self.state, PetState::Idle | PetState::Walk) {
             return;
         }
@@ -1555,6 +1558,17 @@ mod tests {
         assert_eq!(pet.compose().quirk, 0);
         pet.now = 4.1;
         assert_eq!(pet.compose().quirk, 1);
+    }
+
+    #[test]
+    fn hop_respects_setting() {
+        let mut pet = test_pet();
+        pet.cfg.set("hop", Value::from(false));
+        pet.hop(200.0);
+        assert!(!pet.hop_active, "hop must be blocked when disabled");
+        pet.cfg.set("hop", Value::from(true));
+        pet.hop(200.0);
+        assert!(pet.hop_active, "hop must run when enabled");
     }
 
     #[test]

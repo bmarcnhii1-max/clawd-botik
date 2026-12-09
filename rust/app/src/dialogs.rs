@@ -135,6 +135,7 @@ pub struct PetSettings {
     gravity: bool,
     wander: bool,
     phrases: bool,
+    hop: bool,
     autostart: bool,
     click_through: bool,
     mute: bool,
@@ -153,6 +154,7 @@ impl PetSettings {
             gravity: false,
             wander: true,
             phrases: true,
+            hop: true,
             autostart: false,
             click_through: false,
             mute: false,
@@ -169,6 +171,7 @@ impl PetSettings {
         self.gravity = cfg.get_bool("gravity");
         self.wander = cfg.get_bool("wander");
         self.phrases = cfg.get_bool("phrases");
+        self.hop = cfg.get_bool("hop");
         self.autostart = cfg.get_bool("autostart");
         self.click_through = cfg.get_bool("click_through");
         self.mute = cfg.get_bool("mute");
@@ -214,6 +217,7 @@ impl PetSettings {
         ui.checkbox(&mut self.gravity, t.get("gravity"));
         ui.checkbox(&mut self.wander, t.get("wander"));
         ui.checkbox(&mut self.phrases, t.get("phrases"));
+        ui.checkbox(&mut self.hop, t.get("hop"));
         ui.checkbox(&mut self.autostart, t.get("autostart"));
         ui.checkbox(&mut self.click_through, t.get("click_through"));
         ui.checkbox(&mut self.mute, t.get("mute"));
@@ -254,6 +258,7 @@ impl PetSettings {
         cfg.set("gravity", serde_json::Value::from(self.gravity));
         cfg.set("wander", serde_json::Value::from(self.wander));
         cfg.set("phrases", serde_json::Value::from(self.phrases));
+        cfg.set("hop", serde_json::Value::from(self.hop));
         cfg.set("autostart", serde_json::Value::from(self.autostart));
         cfg.set("click_through", serde_json::Value::from(self.click_through));
         cfg.set("mute", serde_json::Value::from(self.mute));
