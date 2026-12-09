@@ -95,11 +95,54 @@ pub fn setup_overlay_window(hwnd: isize) {
             SetWindowLongPtrW(hwnd as _, GWL_STYLE, cleared);
             SetWindowPos(hwnd as _, std::ptr::null_mut(), 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
+        install_nccalc_fix(hwnd);
     }
 }
 
 #[cfg(not(windows))]
 pub fn setup_overlay_window(_hwnd: isize) {}
+
+#[cfg(windows)]
+static ORIG_WNDPROC: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+#[cfg(windows)]
+unsafe extern "system" fn overlay_wndproc(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    msg: u32,
+    wparam: windows_sys::Win32::Foundation::WPARAM,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+) -> windows_sys::Win32::Foundation::LRESULT { unsafe {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CallWindowProcW, WM_NCCALCSIZE, WNDPROC};
+    let orig: WNDPROC = std::mem::transmute(ORIG_WNDPROC.load(std::sync::atomic::Ordering::SeqCst));
+    // SAFETY: orig is the previous window procedure returned by SetWindowLongPtrW.
+    let result = CallWindowProcW(orig, hwnd, msg, wparam, lparam);
+    if msg == WM_NCCALCSIZE && wparam != 0 {
+        // winit's undecorated-shadow hack shrinks the proposed client rect from
+        // the top by 1px so DWM draws a 1px frame line at the top inside edge
+        // (the white stripe). Grow it back: rgrc[0] is the first RECT in lparam.
+        // SAFETY: lparam points to a valid NCCALCSIZE_PARAMS for this message.
+        let rect = lparam as *mut RECT;
+        (*rect).top -= 1;
+    }
+    result
+}}
+
+#[cfg(windows)]
+fn install_nccalc_fix(hwnd: isize) {
+    use std::sync::atomic::Ordering;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowLongPtrW, GWLP_WNDPROC};
+    if ORIG_WNDPROC.load(Ordering::SeqCst) != 0 {
+        return;
+    }
+    // SAFETY: hwnd is this process's live overlay window.
+    unsafe {
+        let prev = SetWindowLongPtrW(hwnd as _, GWLP_WNDPROC, overlay_wndproc as *const () as usize as isize);
+        if prev != 0 {
+            ORIG_WNDPROC.store(prev, Ordering::SeqCst);
+        }
+    }
+}
 
 /// Strip frame/title styles egui-winit re-applies for the undecorated-shadow feature.
 /// Cheap style read every frame; only writes when a border bit is present.
