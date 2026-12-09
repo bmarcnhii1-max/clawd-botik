@@ -289,7 +289,12 @@ fn render_claw_frame(key: FrameKey, unit: u32, body_color: u32, eye_color: u32) 
     if let Some(mouth) = mouth {
         let mx = (left + right) / 2;
         let my = ey + 2;
-        if mouth == "open" {
+        if mouth == "yawn" {
+            px(&mut canvas, (mx - 2) as f32, my as f32, (mx + 2) as f32, (my + 2).min(bottom) as f32, eye_color);
+        } else if mouth == "chew" {
+            px(&mut canvas, (mx - 1) as f32, my as f32, (mx + 1) as f32, (my + 1) as f32, eye_color);
+            px(&mut canvas, (mx - 1) as f32, (my + 1) as f32, (mx + 1) as f32, (my + 2) as f32, 0xFF6FD08C);
+        } else if mouth == "open" {
             px(&mut canvas, (mx - 1) as f32, my as f32, (mx + 1) as f32, (my + 1).max((my + 2).min(bottom)) as f32, eye_color);
         } else {
             px(&mut canvas, (mx - 1) as f32, my as f32, (mx + 1) as f32, (my + 1) as f32, eye_color);
@@ -300,7 +305,7 @@ fn render_claw_frame(key: FrameKey, unit: u32, body_color: u32, eye_color: u32) 
 }
 
 fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
-    let FrameKey { eyes, look, arms, legs, squash, blush: _, mouth: _ } = key;
+    let FrameKey { eyes, look, arms, legs, squash, blush: _, mouth } = key;
     let u = unit as f32;
     let w = (18.0 * u) as u32;
     let h = (13.0 * u) as u32;
@@ -455,6 +460,18 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
         }
     }
 
+    if let Some(mouth) = mouth {
+        if mouth == "yawn" {
+            if let Some(p) = ellipse_path(9.0 * u, 9.8 * u, 3.4 * u, 2.4 * u) {
+                canvas.fill(&p, &solid(mouth_col), Transform::identity(), None);
+            }
+        } else if mouth == "chew" {
+            if let Some(p) = ellipse_path(9.0 * u, 9.4 * u, 1.5 * u, 1.1 * u) {
+                canvas.fill(&p, &solid(0xFF6FD08C), Transform::identity(), None);
+            }
+        }
+    }
+
     let _ = arms;
     canvas.pixmap
 }
@@ -512,6 +529,8 @@ fn pattern_rows(kind: &str) -> Option<&'static [&'static str]> {
         "heart" => Some(&[".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]),
         "zzz" => Some(&["XXXXX", "...X.", "..X..", ".X...", "XXXXX"]),
         "spark" => Some(&["..X..", "..X..", "XX.XX", "..X..", "..X.."]),
+        "candy" => Some(&[".XX.", "XXXX", "XXXX", ".XX."]),
+        "crumb" => Some(&["X.X", ".X."]),
         _ => None,
     }
 }
@@ -520,6 +539,8 @@ pub fn particle_color(kind: &str) -> u32 {
     match kind {
         "heart" => HEART_COLOR,
         "zzz" => ZZZ_COLOR,
+        "candy" => 0xFF6FD08C,
+        "crumb" => 0xFFB08968,
         _ => SPARK_COLOR,
     }
 }
@@ -574,6 +595,26 @@ mod tests {
             let pix = render_frame(key("open"), 6, p.body, p.eye, body_shape(idx));
             assert_eq!(pix.width(), 18 * 6);
             assert!(pix.data().iter().any(|b| *b != 0));
+        }
+    }
+
+    #[test]
+    fn new_mouths_and_particles_render() {
+        let pal = palette(0);
+        for shape in [BodyShape::Claw, BodyShape::OmNom] {
+            let base = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 2, pal.body, pal.eye, shape);
+            for mouth in ["chew", "yawn"] {
+                let k = FrameKey::new("open", 0, "normal", "stand", 0, false, Some(mouth));
+                let p = render_frame(k, 2, pal.body, pal.eye, shape);
+                assert!(p.width() > 0 && p.height() > 0, "{mouth} empty");
+                assert_ne!(p.data(), base.data(), "{mouth} must differ from no mouth");
+            }
+        }
+        let spark = particle_pixmap("spark", 2);
+        for kind in ["candy", "crumb"] {
+            let p = particle_pixmap(kind, 2);
+            assert!(p.width() > 0, "{kind} empty");
+            assert_ne!(p.data(), spark.data(), "{kind} must differ from spark");
         }
     }
 
