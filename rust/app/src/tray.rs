@@ -32,14 +32,14 @@ pub struct TrayItems {
     pub show: CheckMenuItem,
     pub ask: MenuItem,
     pub size_menu: Submenu,
-    pub size_items: Vec<CheckMenuItem>,
+    pub size_items: Vec<MenuItem>,
     pub color_menu: Submenu,
-    pub color_items: Vec<CheckMenuItem>,
+    pub color_items: Vec<MenuItem>,
     pub lang_menu: Submenu,
-    pub lang_items: Vec<(&'static str, CheckMenuItem)>,
+    pub lang_items: Vec<(&'static str, MenuItem)>,
     pub ai_menu: Submenu,
-    pub cloud: CheckMenuItem,
-    pub local: CheckMenuItem,
+    pub cloud: MenuItem,
+    pub local: MenuItem,
     pub gravity: CheckMenuItem,
     pub wander: CheckMenuItem,
     pub phrases: CheckMenuItem,
@@ -68,28 +68,33 @@ impl Tray {
         let size_menu = Submenu::new(t.get("size"), true);
         let mut size_items = Vec::new();
         for (i, label) in t.sizes.iter().enumerate() {
-            let item = CheckMenuItem::with_id(format!("size{i}"), *label, true, i as i64 == cfg.get_i64("size"), None);
+            let mark = if i as i64 == cfg.get_i64("size") { "✓ " } else { "" };
+            let item = MenuItem::with_id(format!("size{i}"), format!("{mark}{label}"), true, None);
             let _ = size_menu.append(&item);
             size_items.push(item);
         }
         let color_menu = Submenu::new(t.get("color"), true);
         let mut color_items = Vec::new();
         for (i, p) in PALETTES.iter().enumerate() {
-            let item = CheckMenuItem::with_id(format!("color{i}"), p.name, true, i as i64 == cfg.get_i64("color"), None);
+            let mark = if i as i64 == cfg.get_i64("color") { "✓ " } else { "" };
+            let item = MenuItem::with_id(format!("color{i}"), format!("{mark}{}", p.name), true, None);
             let _ = color_menu.append(&item);
             color_items.push(item);
         }
         let lang_menu = Submenu::new(t.get("language"), true);
         let mut lang_items = Vec::new();
         for (code, key) in [("ru", "language_ru"), ("uk", "language_uk"), ("en", "language_en")] {
-            let item = CheckMenuItem::with_id(format!("lang-{code}"), t.get(key), true, lang == code, None);
+            let mark = if lang == code { "✓ " } else { "" };
+            let item = MenuItem::with_id(format!("lang-{code}"), format!("{mark}{}", t.get(key)), true, None);
             let _ = lang_menu.append(&item);
             lang_items.push((code, item));
         }
         let ai_menu = Submenu::new(t.get("ai_model"), true);
         let mode = cfg.get_str("ai_mode");
-        let cloud = CheckMenuItem::with_id("ai-cloud", t.get("ai_cloud"), true, mode == "cloud", None);
-        let local = CheckMenuItem::with_id("ai-local", t.get("ai_local"), true, mode == "local", None);
+        let cloud_mark = if mode == "cloud" { "✓ " } else { "" };
+        let local_mark = if mode == "local" { "✓ " } else { "" };
+        let cloud = MenuItem::with_id("ai-cloud", format!("{cloud_mark}{}", t.get("ai_cloud")), true, None);
+        let local = MenuItem::with_id("ai-local", format!("{local_mark}{}", t.get("ai_local")), true, None);
         let _ = ai_menu.append_items(&[&cloud, &local]);
 
         let gravity = CheckMenuItem::with_id("gravity", t.get("gravity"), true, cfg.get_bool("gravity"), None);
@@ -167,32 +172,32 @@ impl Tray {
         let items = &self.items;
         items.show.set_text(t.get("show"));
         items.ask.set_text(t.get("ask"));
+        // Submenu entries use a text checkmark: muda's Windows set_checked does not
+        // reliably reach submenu HMENUs, so native checks accumulated there.
         items.size_menu.set_text(t.get("size"));
-        for (item, label) in items.size_items.iter().zip(t.sizes) {
-            item.set_text(*label);
-            item.set_checked(false);
-        }
-        if let Some(item) = items.size_items.get(cfg.get_i64("size").clamp(0, SIZE_UNITS.len() as i64 - 1) as usize) {
-            item.set_checked(true);
+        let size_now = cfg.get_i64("size").clamp(0, SIZE_UNITS.len() as i64 - 1);
+        for (i, (item, label)) in items.size_items.iter().zip(t.sizes).enumerate() {
+            let mark = if i as i64 == size_now { "✓ " } else { "" };
+            item.set_text(format!("{mark}{label}"));
         }
         items.color_menu.set_text(t.get("color"));
+        let color_now = cfg.get_i64("color").clamp(0, PALETTES.len() as i64 - 1);
         for (i, item) in items.color_items.iter().enumerate() {
-            item.set_text(PALETTES[i].name);
-            item.set_checked(false);
-        }
-        if let Some(item) = items.color_items.get(cfg.get_i64("color").clamp(0, PALETTES.len() as i64 - 1) as usize) {
-            item.set_checked(true);
+            let mark = if i as i64 == color_now { "✓ " } else { "" };
+            item.set_text(format!("{mark}{}", PALETTES[i].name));
         }
         items.lang_menu.set_text(t.get("language"));
         for (code, item) in &items.lang_items {
-            item.set_checked(*code == lang);
+            let key = match *code { "uk" => "language_uk", "en" => "language_en", _ => "language_ru" };
+            let mark = if *code == lang { "✓ " } else { "" };
+            item.set_text(format!("{mark}{}", t.get(key)));
         }
         items.ai_menu.set_text(t.get("ai_model"));
         let mode = cfg.get_str("ai_mode");
-        items.cloud.set_text(t.get("ai_cloud"));
-        items.cloud.set_checked(mode == "cloud");
-        items.local.set_text(t.get("ai_local"));
-        items.local.set_checked(mode == "local");
+        let cloud_mark = if mode == "cloud" { "✓ " } else { "" };
+        let local_mark = if mode == "local" { "✓ " } else { "" };
+        items.cloud.set_text(format!("{cloud_mark}{}", t.get("ai_cloud")));
+        items.local.set_text(format!("{local_mark}{}", t.get("ai_local")));
         items.gravity.set_text(t.get("gravity"));
         items.gravity.set_checked(cfg.get_bool("gravity"));
         items.wander.set_text(t.get("wander"));

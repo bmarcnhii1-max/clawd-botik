@@ -447,6 +447,7 @@ impl eframe::App for ClawdApp {
             let secondary_clicked = ctx.input(|i| i.pointer.button_clicked(egui::PointerButton::Secondary));
             if secondary_clicked {
                 if let (Some(tray), Some(hwnd)) = (&self.tray, self.hwnd) {
+                    tray.sync(&self.pet.cfg, self.pet.language());
                     tray.show_context(hwnd);
                 }
             } else if double_clicked {
