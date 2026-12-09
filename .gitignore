@@ -20,3 +20,13 @@ clawd-icon.png
 rust/app/target/
 rust/app/cfg.json
 
+
+# Python sources kept locally only (removed from repo in v1.1.0+)
+/*.py
+/tests/
+/requirements.txt
+/requirements-dev.txt
+/pytest.ini
+/build.bat
+/run.bat
+/run.sh
