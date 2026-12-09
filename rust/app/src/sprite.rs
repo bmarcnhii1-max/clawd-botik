@@ -475,16 +475,18 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
         }
     }
 
-    if let Some(mouth) = mouth {
-        if mouth == "yawn" {
+    match mouth {
+        Some("yawn") => {
             if let Some(p) = ellipse_path(9.0 * u, 9.8 * u, 3.4 * u, 2.4 * u) {
                 canvas.fill(&p, &solid(mouth_col), Transform::identity(), None);
             }
-        } else if mouth == "chew" {
+        }
+        Some("chew") => {
             if let Some(p) = ellipse_path(9.0 * u, 9.4 * u, 1.5 * u, 1.1 * u) {
                 canvas.fill(&p, &solid(0xFF6FD08C), Transform::identity(), None);
             }
         }
+        _ => {}
     }
 
     let _ = arms;
