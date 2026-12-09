@@ -129,6 +129,7 @@ pub fn defaults() -> Map<String, Value> {
     m.insert("gravity".into(), json!(false));
     m.insert("wander".into(), json!(true));
     m.insert("phrases".into(), json!(true));
+    m.insert("playful".into(), json!(true));
     m.insert("lang".into(), json!("ru"));
     m.insert("sleep_seconds".into(), json!(180));
     m.insert("pos_x".into(), Value::Null);
@@ -331,6 +332,7 @@ pub fn coerce(raw: &Value) -> Map<String, Value> {
     put("gravity", json!(as_bool(get("gravity"), false)));
     put("wander", json!(as_bool(get("wander"), true)));
     put("phrases", json!(as_bool(get("phrases"), true)));
+    put("playful", json!(as_bool(get("playful"), true)));
     put("lang", json!(as_choice(get("lang"), &LANGUAGES, "ru")));
     put("sleep_seconds", json!(as_int(get("sleep_seconds"), 180, 0, 86400)));
     put("pos_x", as_coord(get("pos_x")).map(|v| json!(v)).unwrap_or(Value::Null));
@@ -505,6 +507,13 @@ mod tests {
         assert_eq!(parse_env_value("\"quoted # not comment\""), "quoted # not comment");
         assert_eq!(parse_env_value("'single'"), "single");
         assert_eq!(parse_env_value("\"\"double\"\""), "\"double\"");
+    }
+
+    #[test]
+    fn playful_defaults_true() {
+        assert_eq!(defaults().get("playful"), Some(&json!(true)));
+        let c = coerce(&json!({"playful": 0}));
+        assert_eq!(c["playful"], json!(false));
     }
 
     #[test]
