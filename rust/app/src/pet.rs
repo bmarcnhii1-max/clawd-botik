@@ -54,6 +54,10 @@ pub enum PetState {
     Drag,
     Fly,
     Pet,
+    Eat,
+    Dance,
+    Yawn,
+    Sneeze,
 }
 
 pub struct Touch {
@@ -126,6 +130,8 @@ pub struct Pet {
     pub look: i32,
     expr: Option<&'static str>,
     expr_until: f64,
+    transient_start: f64,
+    transient_until: f64,
     squash_until: f64,
     pub wave_until: f64,
     walk_target: f64,
@@ -184,6 +190,8 @@ impl Pet {
             look: 0,
             expr: None,
             expr_until: 0.0,
+            transient_start: 0.0,
+            transient_until: 0.0,
             squash_until: 0.0,
             wave_until: 0.0,
             walk_target: 0.0,
@@ -280,6 +288,20 @@ impl Pet {
         self.last_tick = now;
         self.now = now;
         let mut events = Vec::new();
+        if self.is_transient() {
+            if now < self.transient_until {
+                self.step_transient(now);
+                self.step_particles(dt);
+                self.clamp_to_screen(screen);
+                if let Some(at) = self.process_queue_at
+                    && now >= at {
+                        self.process_queue_at = None;
+                        self.process_ai_queue(&mut events);
+                    }
+                return events;
+            }
+            self.finish_transient(now);
+        }
         if self.state == PetState::Press
             && let Some(touch) = &self.touch
                 && now - touch.t0 >= 0.4 {
@@ -488,6 +510,64 @@ impl Pet {
         self.hop_vy = -strength;
         if self.hop_off > 0.0 {
             self.hop_off = 0.0;
+        }
+    }
+
+    pub fn is_transient(&self) -> bool {
+        matches!(self.state, PetState::Eat | PetState::Dance | PetState::Yawn | PetState::Sneeze)
+    }
+
+    /// Start a transient animation. Refuses while another one runs or during
+    /// interactive states (press/drag/fly).
+    pub fn start_transient(&mut self, state: PetState, seconds: f64) -> bool {
+        if self.is_transient() || matches!(self.state, PetState::Press | PetState::Drag | PetState::Fly) {
+            return false;
+        }
+        self.state = state;
+        self.transient_start = self.now;
+        self.transient_until = self.now + seconds.max(0.05);
+        self.hop_active = false;
+        self.hop_off = 0.0;
+        self.hop_vy = 0.0;
+        true
+    }
+
+    fn cancel_transient(&mut self) {
+        if self.is_transient() {
+            self.state = PetState::Idle;
+        }
+        self.transient_start = 0.0;
+        self.transient_until = 0.0;
+    }
+
+    fn finish_transient(&mut self, now: f64) {
+        match self.state {
+            PetState::Eat => {
+                self.set_expr("happy", 2.0);
+                self.spawn_particle("heart");
+            }
+            PetState::Dance => self.squash_until = now + 0.12,
+            PetState::Yawn => self.set_expr("happy", 1.2),
+            _ => {}
+        }
+        self.state = PetState::Idle;
+        self.transient_start = 0.0;
+        self.transient_until = 0.0;
+        self.next_action = now + rand::rng().random_range(2.5..5.0);
+    }
+
+    fn step_transient(&mut self, now: f64) {
+        match self.state {
+            PetState::Dance => {
+                let phase = (now - self.transient_start) * std::f64::consts::TAU * 1.5;
+                self.hop_off = phase.sin() * self.unit as f64 * 18.0;
+            }
+            PetState::Eat => {
+                if now >= self.squash_until {
+                    self.squash_until = now + 0.09;
+                }
+            }
+            _ => {}
         }
     }
 
@@ -906,7 +986,7 @@ impl Pet {
         let mut legs: &'static str = "stand";
         let mut squash = 0;
         let mut blush = false;
-        let mouth: Option<&'static str> = None;
+        let mut mouth: Option<&'static str> = None;
         let state = self.state;
 
         if matches!(state, PetState::Drag | PetState::Fly) {
@@ -927,6 +1007,30 @@ impl Pet {
             legs = if ((now * 7.0) as i64) % 2 != 0 { "walk1" } else { "walk2" };
         } else if state == PetState::Press {
             squash = 1;
+        }
+
+        if self.is_transient() {
+            let beat = ((now * 6.0) as i64) % 2 != 0;
+            match state {
+                PetState::Eat => {
+                    mouth = Some("chew");
+                    squash = if beat { 1 } else { 0 };
+                }
+                PetState::Dance => {
+                    arms = if beat { "wave1" } else { "wave2" };
+                    legs = if beat { "walk1" } else { "walk2" };
+                }
+                PetState::Yawn => {
+                    mouth = Some("yawn");
+                    squash = -1;
+                    eyes = if now - self.transient_start < 0.6 { "sleep" } else { "open" };
+                }
+                PetState::Sneeze => {
+                    eyes = "blink";
+                    squash = -1;
+                }
+                _ => {}
+            }
         }
 
         if self.walk_in && state == PetState::Idle {
@@ -1000,6 +1104,9 @@ impl Pet {
     // ---- input ----
 
     pub fn begin_press(&mut self, gx: f64, gy: f64, now: f64, events: &mut Vec<PetEvent>) {
+        if self.is_transient() {
+            self.cancel_transient();
+        }
         let was_sleeping = self.state == PetState::Sleep;
         self.last_interaction = now;
         self.touch = Some(Touch {
@@ -1204,5 +1311,53 @@ mod tests {
         let key = pet.compose();
         assert_eq!(key.eyes, "sleep");
         assert_eq!(key.legs, "tuck");
+    }
+
+    fn test_pet() -> Pet {
+        let cfg = Config::default();
+        let mut pet = Pet::new(cfg, PathBuf::from("cfg.json"));
+        pet.start(0.0);
+        pet
+    }
+
+    fn test_screen() -> Screen {
+        Screen { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 }
+    }
+
+    #[test]
+    fn transient_times_out_to_idle() {
+        let mut pet = test_pet();
+        pet.now = 10.0;
+        assert!(pet.start_transient(PetState::Eat, 0.5));
+        assert!(pet.is_transient());
+        pet.tick(10.2, test_screen());
+        assert_eq!(pet.state, PetState::Eat);
+        pet.tick(10.7, test_screen());
+        assert_eq!(pet.state, PetState::Idle);
+        assert!(!pet.is_transient());
+    }
+
+    #[test]
+    fn press_cancels_transient() {
+        let mut pet = test_pet();
+        pet.now = 10.0;
+        pet.start_transient(PetState::Eat, 5.0);
+        let mut ev = Vec::new();
+        pet.begin_press(500.0, 400.0, 10.1, &mut ev);
+        assert_eq!(pet.state, PetState::Press);
+        assert!(!pet.is_transient());
+    }
+
+    #[test]
+    fn wander_paused_during_transient() {
+        let mut pet = test_pet();
+        pet.cfg.set("wander", Value::from(true));
+        pet.now = 10.0;
+        pet.next_action = 0.0;
+        pet.start_transient(PetState::Dance, 5.0);
+        for t in 1..30 {
+            pet.tick(10.0 + t as f64 * 0.1, test_screen());
+        }
+        assert_eq!(pet.state, PetState::Dance);
     }
 }
