@@ -16,4 +16,6 @@ clawd-icon.png
 *.p12
 *.key
 *.cer
+.superpowers/
+rust/app/target/
 

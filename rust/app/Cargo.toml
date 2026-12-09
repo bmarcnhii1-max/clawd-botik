@@ -1,0 +1,25 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+eframe = { version = "0.38.0", default-features = false, features = ["glow", "default_fonts"] }
+egui = "0.38.0"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+interprocess = "2.4.11"
+muda = "0.22.2"
+rand = "0.10.4"
+raw-window-handle = "0.6"
+regex = "1.13.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+tiny-skia = "0.12.0"
+tray-icon = "0.28.0"
+ureq = { version = "3.6.0", features = ["json"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm"] }
+winreg = "0.56.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
