@@ -571,71 +571,31 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
             }
         }
         _ => {
-            if eyes != "sleep"
-                && let Some(mp) = build_mouth(1.0, 1.0, 200.0, 228.0) {
-                    canvas.fill(&mp, &solid(mouth_fill), Transform::identity(), None);
-                    let mut mmask = Mask::new(w.max(1), h.max(1)).expect("mouth mask");
-                    mmask.fill_path(&mp, FillRule::Winding, true, Transform::identity());
-                    let (ecx, ecy) = t(200.0, 252.0);
-                    if let Some(sh) = ellipse_path(ecx, ecy, 74.0 * s, 26.0 * s) {
-                        canvas.fill(&sh, &solid(0xFF3D0C0A), Transform::identity(), Some(&mmask));
-                    }
-                    // tongue along the bottom
-                    {
-                        let mut pb = PathBuilder::new();
-                        let (x0, y0) = t(154.0, 298.0);
-                        pb.move_to(x0, y0);
-                        let (a, b) = t(165.0, 273.0);
-                        let (c, d) = t(191.0, 273.0);
-                        let (e, f) = t(200.0, 282.0);
-                        pb.cubic_to(a, b, c, d, e, f);
-                        let (a, b) = t(209.0, 273.0);
-                        let (c, d) = t(235.0, 273.0);
-                        let (e, f) = t(246.0, 298.0);
-                        pb.cubic_to(a, b, c, d, e, f);
-                        pb.close();
-                        if let Some(p) = pb.finish() {
-                            canvas.fill(&p, &solid(0xFFEB5E6B), Transform::identity(), Some(&mmask));
-                            canvas.stroke(&p, outline, wdt(5.0));
-                        }
-                    }
-                    // four short rounded triangular teeth at the sides
-                    for tooth in [
-                        [(118.0f32, 232.0f32), (134.0, 259.0), (140.0, 264.0), (146.0, 258.0), (157.0, 237.0)],
-                        [(282.0, 232.0), (266.0, 259.0), (260.0, 264.0), (254.0, 258.0), (243.0, 237.0)],
-                        [(134.0, 288.0), (146.0, 266.0), (151.0, 262.0), (156.0, 267.0), (166.0, 294.0)],
-                        [(266.0, 288.0), (254.0, 266.0), (249.0, 262.0), (244.0, 267.0), (234.0, 294.0)],
-                    ] {
-                        let mut pb = PathBuilder::new();
-                        let (x0, y0) = t(tooth[0].0, tooth[0].1);
-                        pb.move_to(x0, y0);
-                        let (a, b) = t(tooth[1].0, tooth[1].1);
-                        pb.line_to(a, b);
-                        let (c, d) = t(tooth[2].0, tooth[2].1);
-                        let (e, f) = t(tooth[3].0, tooth[3].1);
-                        pb.quad_to(c, d, e, f);
-                        let (a, b) = t(tooth[4].0, tooth[4].1);
-                        pb.line_to(a, b);
-                        pb.close();
-                        if let Some(p) = pb.finish() {
-                            canvas.fill(&p, &solid(white_col), Transform::identity(), Some(&mmask));
-                            canvas.stroke(&p, outline, wdt(5.0));
-                        }
-                    }
-                    canvas.stroke(&mp, outline, wdt(8.0));
-                    for (x1, y1, x2, y2, x3, y3, x4, y4) in [(86.0f32, 234.0f32, 91.0f32, 222.0f32, 99.0f32, 218.0f32, 105.0f32, 220.0f32), (314.0, 234.0, 309.0, 222.0, 301.0, 218.0, 295.0, 220.0)] {
-                        let mut pb = PathBuilder::new();
-                        let (a, b) = t(x1, y1);
-                        let (c, d) = t(x2, y2);
-                        let (e, f) = t(x3, y3);
-                        let (g, h) = t(x4, y4);
-                        pb.move_to(a, b);
-                        pb.cubic_to(c, d, e, f, g, h);
-                        if let Some(p) = pb.finish() {
-                            canvas.stroke(&p, outline, wdt(6.0));
-                        }
+            if eyes != "sleep" {
+                // closed smile by default; open mouth only for chew/yawn above
+                let mut pb = PathBuilder::new();
+                let (a, b) = t(96.0, 228.0);
+                pb.move_to(a, b);
+                let (c, d) = t(148.0, 248.0);
+                let (e, f) = t(252.0, 248.0);
+                let (g, h) = t(304.0, 228.0);
+                pb.cubic_to(c, d, e, f, g, h);
+                if let Some(p) = pb.finish() {
+                    canvas.stroke(&p, outline, wdt(9.0));
+                }
+                for (x1, y1, x2, y2, x3, y3, x4, y4) in [(86.0f32, 234.0f32, 91.0f32, 222.0f32, 99.0f32, 218.0f32, 105.0f32, 220.0f32), (314.0, 234.0, 309.0, 222.0, 301.0, 218.0, 295.0, 220.0)] {
+                    let mut pb = PathBuilder::new();
+                    let (a, b) = t(x1, y1);
+                    let (c, d) = t(x2, y2);
+                    let (e, f) = t(x3, y3);
+                    let (g, h) = t(x4, y4);
+                    pb.move_to(a, b);
+                    pb.cubic_to(c, d, e, f, g, h);
+                    if let Some(p) = pb.finish() {
+                        canvas.stroke(&p, outline, wdt(6.0));
                     }
                 }
+            }
         }
     }
     canvas.pixmap
@@ -815,7 +775,7 @@ mod tests {
             let wdt = p.width();
             (p.height() * 55 / 100..p.height()).flat_map(|y| (0..p.width()).map(move |x| (x, y))).filter(|(x, y)| { let px = p.pixels()[(y * wdt + x) as usize]; let (r, g, b) = (px.red() as i32, px.green() as i32, px.blue() as i32); px.alpha() > 150 && (60..=130).contains(&r) && g < 50 && b < 45 }).count()
         };
-        assert!(count_mouth_dark("open") > 200, "open mouth sanity");
+        assert_eq!(count_mouth_dark("open"), 0, "default mouth must be closed (no dark fill)");
         assert_eq!(count_mouth_dark("sleep"), 0, "sleeping pet must not draw a mouth");
         // legs states move paws/feet visibly
         let stand = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
