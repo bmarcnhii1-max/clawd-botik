@@ -19,6 +19,7 @@ clawd-icon.png
 .superpowers/
 rust/app/target/
 rust/app/cfg.json
+/Output/
 
 
 # Python sources kept locally only (removed from repo in v1.1.0+)

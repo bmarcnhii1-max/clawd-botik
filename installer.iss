@@ -2,7 +2,8 @@
 AppId={{8A3B2C1D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}
 AppName=Clawd
 AppVersion=1.1.0
-DefaultDirName={autopf}\Clawd
+DefaultDirName={localappdata}\Programs\Clawd
+PrivilegesRequired=lowest
 DefaultGroupName=Clawd
 DisableProgramGroupPage=yes
 OutputBaseFilename=Clawd-Setup
@@ -13,7 +14,7 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Languages]
-Name: "en"; MessagesFile: "compiler:Languages\English.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create desktop shortcut"; GroupDescription: "Additional icons:"
