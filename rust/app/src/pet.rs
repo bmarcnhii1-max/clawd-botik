@@ -54,7 +54,6 @@ pub enum PetState {
     Drag,
     Fly,
     Pet,
-    Eat,
     Dance,
     Yawn,
     Sneeze,
@@ -521,7 +520,7 @@ impl Pet {
     }
 
     pub fn is_transient(&self) -> bool {
-        matches!(self.state, PetState::Eat | PetState::Dance | PetState::Yawn | PetState::Sneeze)
+        matches!(self.state, PetState::Dance | PetState::Yawn | PetState::Sneeze)
     }
 
     /// Start a transient animation. Refuses while another one runs or during
@@ -551,10 +550,6 @@ impl Pet {
 
     fn finish_transient(&mut self, now: f64) {
         match self.state {
-            PetState::Eat => {
-                self.set_expr("happy", 2.0);
-                self.spawn_particle("heart");
-            }
             PetState::Dance => self.squash_until = now + 0.12,
             PetState::Yawn => self.set_expr("happy", 1.2),
             _ => {}
@@ -584,13 +579,6 @@ impl Pet {
                     self.spawn_particle("spark");
                 }
             }
-            PetState::Eat if now >= self.squash_until => {
-                self.squash_until = now + 0.09;
-                if self.particles.len() < 10 {
-                    self.spawn_particle("crumb");
-                }
-            }
-            PetState::Eat => {}
             _ => {}
         }
     }
@@ -1047,10 +1035,6 @@ impl Pet {
         if self.is_transient() {
             let beat = ((now * 6.0) as i64) % 2 != 0;
             match state {
-                PetState::Eat => {
-                    mouth = Some("chew");
-                    squash = if beat { 1 } else { 0 };
-                }
                 PetState::Dance => {
                     arms = if beat { "wave1" } else { "wave2" };
                     legs = if beat { "walk1" } else { "walk2" };
@@ -1292,22 +1276,6 @@ impl Pet {
         }
     }
 
-    pub fn feed(&mut self, events: &mut Vec<PetEvent>) {
-        if self.start_transient(PetState::Eat, 2.2) {
-            self.spawn_particle("candy");
-            if let Some(p) = self.particles.last_mut()
-                && p.kind == "candy" {
-                    let unit = self.unit as f64;
-                    p.x = self.x + self.sw as f64 / 2.0;
-                    p.y = self.y + self.hop_off - unit * 2.0;
-                    p.vx = 0.0;
-                    p.vy = 120.0;
-                    p.ttl = 0.9;
-                }
-            self.say("eat", events);
-        }
-    }
-
     pub fn dance(&mut self, events: &mut Vec<PetEvent>) {
         if self.start_transient(PetState::Dance, 3.0) {
             self.say("dance", events);
@@ -1431,10 +1399,10 @@ mod tests {
     fn transient_times_out_to_idle() {
         let mut pet = test_pet();
         pet.now = 10.0;
-        assert!(pet.start_transient(PetState::Eat, 0.5));
+        assert!(pet.start_transient(PetState::Dance, 0.5));
         assert!(pet.is_transient());
         pet.tick(10.2, test_screen());
-        assert_eq!(pet.state, PetState::Eat);
+        assert_eq!(pet.state, PetState::Dance);
         pet.tick(10.7, test_screen());
         assert_eq!(pet.state, PetState::Idle);
         assert!(!pet.is_transient());
@@ -1444,7 +1412,7 @@ mod tests {
     fn press_cancels_transient() {
         let mut pet = test_pet();
         pet.now = 10.0;
-        pet.start_transient(PetState::Eat, 5.0);
+        pet.start_transient(PetState::Dance, 5.0);
         let mut ev = Vec::new();
         pet.begin_press(500.0, 400.0, 10.1, &mut ev);
         assert_eq!(pet.state, PetState::Press);
@@ -1462,45 +1430,6 @@ mod tests {
             pet.tick(10.0 + t as f64 * 0.1, test_screen());
         }
         assert_eq!(pet.state, PetState::Dance);
-    }
-
-    #[test]
-    fn feed_starts_eat_with_candy_and_heart() {
-        let mut pet = test_pet();
-        pet.cfg.set("phrases", Value::from(true));
-        pet.now = 10.0;
-        let mut ev = Vec::new();
-        pet.feed(&mut ev);
-        assert_eq!(pet.state, PetState::Eat);
-        assert!(ev.iter().any(|e| matches!(e, PetEvent::Say(..))), "eat phrase expected");
-        pet.tick(10.05, test_screen());
-        assert!(pet.particles.iter().any(|p| p.kind == "candy"), "candy expected");
-        // Eat runs 2.2 s; heart spawns in finish_transient, check right after it ends.
-        let mut done = false;
-        for t in 1..60 {
-            pet.tick(10.0 + t as f64 * 0.1, test_screen());
-            if pet.state == PetState::Idle {
-                done = true;
-                break;
-            }
-        }
-        assert!(done, "eat should finish to idle");
-        assert!(pet.particles.iter().any(|p| p.kind == "heart"), "heart at the end");
-    }
-
-    #[test]
-    fn feed_ignored_while_eating_or_dragging() {
-        let mut pet = test_pet();
-        pet.now = 10.0;
-        let mut ev = Vec::new();
-        pet.feed(&mut ev);
-        let end = pet.transient_until;
-        pet.feed(&mut ev);
-        assert_eq!(pet.transient_until, end, "second feed must not extend the state");
-        pet.cancel_transient();
-        pet.state = PetState::Drag;
-        pet.feed(&mut ev);
-        assert_eq!(pet.state, PetState::Drag);
     }
 
     #[test]
