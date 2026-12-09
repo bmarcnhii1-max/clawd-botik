@@ -18,4 +18,5 @@ clawd-icon.png
 *.cer
 .superpowers/
 rust/app/target/
+rust/app/cfg.json
 
