@@ -134,25 +134,6 @@ fn round_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
     pb.finish()
 }
 
-fn arc_points(cx: f32, cy: f32, rx: f32, ry: f32, start_deg: f32, span_deg: f32) -> Vec<(f32, f32)> {
-    let steps = 24;
-    let mut pts = Vec::with_capacity(steps + 1);
-    for i in 0..=steps {
-        let a = (start_deg + span_deg * i as f32 / steps as f32).to_radians();
-        pts.push((cx + rx * a.cos(), cy - ry * a.sin()));
-    }
-    pts
-}
-
-fn polyline_path(points: &[(f32, f32)]) -> Option<Path> {
-    let mut pb = PathBuilder::new();
-    let (x0, y0) = *points.first()?;
-    pb.move_to(x0, y0);
-    for (x, y) in &points[1..] {
-        pb.line_to(*x, *y);
-    }
-    pb.finish()
-}
 
 struct Canvas {
     pixmap: Pixmap,
@@ -317,7 +298,6 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
     let h = (13.0 * u) as u32;
     let mut canvas = Canvas::new(w, h);
 
-    let outline_col = 0xFF2A4223;
     let outline_soft = 0xFF23331F;
     let outline = 0xFF1E3B07;
     let paw_col = mix_color(body_color, 0xFF76B516, 0.55);
@@ -325,7 +305,7 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
     let body_col = body_color;
     let shade_col = mix_color(body_color, 0xFF1E3A1A, 0.22);
     let white_col = 0xFFFFFFFF;
-    let pupil_col = 0xFF1A1A1A;
+    let pupil_col = 0xFF0D1208;
     let mouth_col = 0xFF3E2A1A;
     let look = look.clamp(-1, 1);
 
@@ -454,75 +434,100 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
     // thick cartoon outline
     canvas.stroke(&body_path, outline, wdt(10.0));
 
-    // eyes
-    let (mut ew, mut eh) = (4.9f32, 3.9f32);
-    if eyes == "surprised" {
-        ew = 5.4;
-        eh = 4.4;
-    }
-    for (cx, cy) in [(6.4f32, 5.2f32), (11.6, 5.2)] {
-        let (ex, ey) = (cx - ew / 2.0, cy - eh / 2.0);
-        match eyes {
-            "sleep" | "blink" => {
-                let (x, y, w_, h_) = sq(cx - 2.2, cy - 0.28, 4.4, 0.56);
-                if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
-                    canvas.fill(&p, &solid(pupil_col), Transform::identity(), None);
-                }
-            }
-            "happy" => {
-                let (x, y, w_, h_) = sq(cx - 2.2, cy - 0.9, 4.4, 2.6);
-                let pts = arc_points(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0, 200.0, 140.0);
-                if let Some(p) = polyline_path(&pts) {
-                    canvas.stroke(&p, outline_col, (0.5 * u).max(1.0));
-                }
-            }
-            "dizzy" => {
-                let (x, y, w_, h_) = sq(ex, ey, ew, eh);
-                if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
-                    canvas.fill(&p, &solid(white_col), Transform::identity(), None);
-                }
-                let s = 1.5 * u;
-                let (ccx, ccy) = (cx * u, cy * u);
+    // merged bulging eyes: one white contour, no double stroke at the bridge
+    let eye_path = {
+        let mut pb = PathBuilder::new();
+        let (x0, y0) = t(200.0, 132.0);
+        pb.move_to(x0, y0);
+        let segs: [(f32, f32, f32, f32, f32, f32); 8] = [
+            (186.0, 115.0, 168.0, 110.0, 149.0, 110.0),
+            (116.0, 110.0, 96.0, 134.0, 96.0, 165.0),
+            (96.0, 196.0, 116.0, 220.0, 149.0, 220.0),
+            (169.0, 220.0, 187.0, 212.0, 200.0, 198.0),
+            (213.0, 212.0, 231.0, 220.0, 251.0, 220.0),
+            (284.0, 220.0, 304.0, 196.0, 304.0, 165.0),
+            (304.0, 134.0, 284.0, 110.0, 251.0, 110.0),
+            (232.0, 110.0, 214.0, 115.0, 200.0, 132.0),
+        ];
+        for seg in segs {
+            let (a, b) = t(seg.0, seg.1);
+            let (c, d) = t(seg.2, seg.3);
+            let (e, f) = t(seg.4, seg.5);
+            pb.cubic_to(a, b, c, d, e, f);
+        }
+        pb.close();
+        pb.finish().expect("eye path")
+    };
+    let pupil_at = |cx: f32, cy: f32, rx: f32, ry: f32| -> Option<Path> {
+        let (px, py) = t(cx, cy);
+        ellipse_path(px, py, rx * s, ry * s)
+    };
+    match eyes {
+        "sleep" | "blink" => {
+            for (x1, x2) in [(140.0f32, 185.0f32), (215.0, 260.0)] {
                 let mut pb = PathBuilder::new();
-                pb.move_to(ccx - s, ccy - s);
-                pb.line_to(ccx + s, ccy + s);
-                pb.move_to(ccx + s, ccy - s);
-                pb.line_to(ccx - s, ccy + s);
+                let (a, b) = t(x1, 162.0);
+                let (c, d) = t((x1 + x2) / 2.0, 176.0);
+                let (e, f) = t(x2, 162.0);
+                pb.move_to(a, b);
+                pb.quad_to(c, d, e, f);
                 if let Some(p) = pb.finish() {
-                    canvas.stroke(&p, pupil_col, (0.55 * u).max(1.0));
+                    canvas.stroke(&p, outline, wdt(8.0));
                 }
             }
-            _ => {
-                let (x, y, w_, h_) = sq(ex, ey, ew, eh);
-                if let Some(p) = ellipse_path(x + w_ / 2.0, y + h_ / 2.0, w_ / 2.0, h_ / 2.0) {
-                    canvas.fill(&p, &solid(white_col), Transform::identity(), None);
+        }
+        "happy" => {
+            for (x1, x2) in [(140.0f32, 185.0f32), (215.0, 260.0)] {
+                let mut pb = PathBuilder::new();
+                let (a, b) = t(x1, 174.0);
+                let (c, d) = t((x1 + x2) / 2.0, 150.0);
+                let (e, f) = t(x2, 174.0);
+                pb.move_to(a, b);
+                pb.quad_to(c, d, e, f);
+                if let Some(p) = pb.finish() {
+                    canvas.stroke(&p, outline, wdt(8.0));
                 }
-                let px = cx + look as f32 * 0.65;
-                let py = cy - 0.35;
-                let pr = 1.18;
-                let (ppx, ppy, ppw, pph) = sq(px - pr, py - pr, pr * 2.0, pr * 2.0);
-                if let Some(p) = ellipse_path(ppx + ppw / 2.0, ppy + pph / 2.0, ppw / 2.0, pph / 2.0) {
-                    canvas.fill(&p, &solid(pupil_col), Transform::identity(), None);
-                }
-                let (hx, hy, hw, hh) = sq(px - 0.62, py - 0.62, 0.45, 0.45);
-                canvas.rect(hx, hy, hw, hh, white_col);
-                if eyes == "angry" {
+            }
+        }
+        _ => {
+            canvas.fill(&eye_path, &solid(white_col), Transform::identity(), None);
+            canvas.stroke(&eye_path, outline, wdt(9.0));
+            let (prx, pry, pdy) = if eyes == "surprised" { (8.0, 10.0, -6.0) } else { (13.0, 16.0, 0.0) };
+            for base_cx in [175.0f32, 225.0] {
+                let pcx = base_cx + look as f32 * 10.0;
+                let pcy = 167.0 + pdy;
+                if eyes == "dizzy" {
+                    let (cxp, cyp) = t(pcx, pcy);
+                    let hs = 13.0 * s;
                     let mut pb = PathBuilder::new();
-                    if cx < 9.0 {
-                        pb.move_to((cx - 2.4) * u, (cy - 2.6) * u);
-                        pb.line_to((cx + 2.2) * u, (cy - 1.6) * u);
-                    } else {
-                        pb.move_to((cx - 2.2) * u, (cy - 1.6) * u);
-                        pb.line_to((cx + 2.4) * u, (cy - 2.6) * u);
-                    }
+                    pb.move_to(cxp - hs, cyp - hs);
+                    pb.line_to(cxp + hs, cyp + hs);
+                    pb.move_to(cxp + hs, cyp - hs);
+                    pb.line_to(cxp - hs, cyp + hs);
                     if let Some(p) = pb.finish() {
-                        canvas.stroke(&p, outline_col, (0.7 * u).max(1.0));
+                        canvas.stroke(&p, pupil_col, wdt(7.0));
+                    }
+                } else if let Some(p) = pupil_at(pcx, pcy, prx, pry) {
+                    canvas.fill(&p, &solid(pupil_col), Transform::identity(), None);
+                    if let Some(hp) = pupil_at(pcx - 5.0, pcy - 7.0, 4.0, 4.0) {
+                        canvas.fill(&hp, &solid(white_col), Transform::identity(), None);
+                    }
+                }
+            }
+            if eyes == "angry" {
+                for (x1, y1, x2, y2) in [(128.0f32, 126.0f32, 192.0f32, 150.0f32), (272.0, 126.0, 208.0, 150.0)] {
+                    let mut pb = PathBuilder::new();
+                    let (a, b) = t(x1, y1);
+                    let (c, d) = t(x2, y2);
+                    pb.move_to(a, b);
+                    pb.line_to(c, d);
+                    if let Some(p) = pb.finish() {
+                        canvas.stroke(&p, outline, wdt(10.0));
                     }
                 }
             }
         }
     }
-
     // mouth with teeth (closed when sleeping)
     if eyes != "sleep" {
         let (mx, my, mw, mh) = (5.0f32, 8.2f32, 8.0f32, 2.6f32);
@@ -697,6 +702,27 @@ mod tests {
         let c = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::Claw);
         let d = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None).with_quirk(1), 3, pal.body, pal.eye, BodyShape::Claw);
         assert_ne!(c.data(), d.data());
+    }
+
+    #[test]
+    fn omnom_merged_eyes_states_distinct() {
+        let pal = palette(6);
+        let mut prev: Option<Vec<u8>> = None;
+        for eyes in ["open", "blink", "happy", "sleep", "dizzy", "surprised", "angry"] {
+            let k = FrameKey::new(eyes, 0, "normal", "stand", 0, false, None);
+            let p = render_frame(k, 3, pal.body, pal.eye, BodyShape::OmNom);
+            assert!(p.pixels().iter().any(|px| px.alpha() > 0), "{eyes} empty");
+            if let Some(prev) = &prev {
+                assert_ne!(p.data(), prev.as_slice(), "{eyes} identical to previous state");
+            }
+            prev = Some(p.data().to_vec());
+        }
+        let base = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        let left = render_frame(FrameKey::new("open", -1, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        assert_ne!(base.data(), left.data(), "look must shift pupils");
+        // bridge between eyes is white in the merged-eye design (unit=3, canvas 54x39)
+        let px = base.pixel(27, 14).expect("pixel");
+        assert!(px.red() > 240, "merged eye bridge must be white, got r={}", px.red());
     }
 
     #[test]
