@@ -298,7 +298,6 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
     let h = (13.0 * u) as u32;
     let mut canvas = Canvas::new(w, h);
 
-    let outline_soft = 0xFF23331F;
     let outline = 0xFF1E3B07;
     let paw_col = mix_color(body_color, 0xFF76B516, 0.55);
     let cheek_col = mix_color(body_color, 0xFFA2DE35, 0.7);
@@ -306,10 +305,8 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
     let shade_col = mix_color(body_color, 0xFF1E3A1A, 0.22);
     let white_col = 0xFFFFFFFF;
     let pupil_col = 0xFF0D1208;
-    let mouth_col = 0xFF3E2A1A;
     let look = look.clamp(-1, 1);
 
-    let sq = |vx: f32, vy: f32, vw: f32, vh: f32| (vx * u, vy * u, vw * u, vh * u);
 
     // User SVG (400x400, bbox x48..352 y38..344) -> canvas px, uniform scale,
     // horizontally centered; squash scales Y around the bottom edge (feet planted).
@@ -528,44 +525,112 @@ fn render_omnom_frame(key: FrameKey, unit: u32, body_color: u32) -> Pixmap {
             }
         }
     }
-    // mouth with teeth (closed when sleeping)
-    if eyes != "sleep" {
-        let (mx, my, mw, mh) = (5.0f32, 8.2f32, 8.0f32, 2.6f32);
-        let (x, y, w_, h_) = sq(mx, my, mw, mh);
-        if let Some(p) = round_rect_path(x, y, w_, h_, 1.2 * u) {
-            canvas.fill(&p, &solid(mouth_col), Transform::identity(), None);
+    // wide mouth from user SVG: dark depth, tongue, 4 side teeth, dimples
+    let mouth_fill = 0xFF591512;
+    let build_mouth = |sx: f32, sy: f32, ox: f32, oy: f32| -> Option<Path> {
+        let m = |x: f32, y: f32| (ox + (x - ox) * sx, oy + (y - oy) * sy);
+        let mut pb = PathBuilder::new();
+        let p0 = m(96.0, 228.0);
+        let (a, b) = t(p0.0, p0.1);
+        pb.move_to(a, b);
+        for seg in [(148.0f32, 248.0f32, 252.0f32, 248.0f32, 304.0f32, 228.0f32), (284.0, 308.0, 116.0, 308.0, 96.0, 228.0)] {
+            let c1 = m(seg.0, seg.1);
+            let c2 = m(seg.2, seg.3);
+            let e = m(seg.4, seg.5);
+            let (a, b) = t(c1.0, c1.1);
+            let (c, d) = t(c2.0, c2.1);
+            let (e2, f) = t(e.0, e.1);
+            pb.cubic_to(a, b, c, d, e2, f);
         }
-        for (tx, ty, tw, th) in [(5.7f32, 8.5f32, 1.6f32, 1.0f32), (7.5, 8.5, 1.6, 1.0), (9.3, 8.5, 1.6, 1.0), (11.1, 8.5, 1.5, 1.0)] {
-            let (x, y, w_, h_) = sq(tx, ty, tw, th);
-            if let Some(p) = round_rect_path(x, y, w_, h_, 0.25 * u) {
-                canvas.fill(&p, &solid(white_col), Transform::identity(), None);
-            }
-        }
-        for (tx, ty, tw, th) in [(7.2f32, 10.0f32, 1.6f32, 0.55f32), (9.2, 10.0, 1.6, 0.55)] {
-            let (x, y, w_, h_) = sq(tx, ty, tw, th);
-            if let Some(p) = round_rect_path(x, y, w_, h_, 0.2 * u) {
-                canvas.fill(&p, &solid(white_col), Transform::identity(), None);
-            }
-        }
-        if let Some(p) = round_rect_path(x, y, w_, h_, 1.2 * u) {
-            canvas.stroke(&p, outline_soft, (0.5 * u).max(1.0));
-        }
-    }
-
+        pb.close();
+        pb.finish()
+    };
     match mouth {
-        Some("yawn") => {
-            if let Some(p) = ellipse_path(9.0 * u, 9.8 * u, 3.4 * u, 2.4 * u) {
-                canvas.fill(&p, &solid(mouth_col), Transform::identity(), None);
-            }
-        }
         Some("chew") => {
-            if let Some(p) = ellipse_path(9.0 * u, 9.4 * u, 1.5 * u, 1.1 * u) {
+            if let Some(p) = build_mouth(0.82, 0.82, 200.0, 268.0) {
+                canvas.fill(&p, &solid(mouth_fill), Transform::identity(), None);
+                canvas.stroke(&p, outline, wdt(8.0));
+            }
+            let (cxp, cyp) = t(200.0, 262.0);
+            if let Some(p) = ellipse_path(cxp, cyp, 20.0 * s, 14.0 * s) {
                 canvas.fill(&p, &solid(0xFF6FD08C), Transform::identity(), None);
+                canvas.stroke(&p, outline, wdt(5.0));
             }
         }
-        _ => {}
+        Some("yawn") => {
+            if let Some(p) = build_mouth(1.0, 1.3, 200.0, 228.0) {
+                canvas.fill(&p, &solid(mouth_fill), Transform::identity(), None);
+                canvas.stroke(&p, outline, wdt(8.0));
+            }
+        }
+        _ => {
+            if eyes != "sleep"
+                && let Some(mp) = build_mouth(1.0, 1.0, 200.0, 228.0) {
+                    canvas.fill(&mp, &solid(mouth_fill), Transform::identity(), None);
+                    let mut mmask = Mask::new(w.max(1), h.max(1)).expect("mouth mask");
+                    mmask.fill_path(&mp, FillRule::Winding, true, Transform::identity());
+                    let (ecx, ecy) = t(200.0, 252.0);
+                    if let Some(sh) = ellipse_path(ecx, ecy, 74.0 * s, 26.0 * s) {
+                        canvas.fill(&sh, &solid(0xFF3D0C0A), Transform::identity(), Some(&mmask));
+                    }
+                    // tongue along the bottom
+                    {
+                        let mut pb = PathBuilder::new();
+                        let (x0, y0) = t(154.0, 298.0);
+                        pb.move_to(x0, y0);
+                        let (a, b) = t(165.0, 273.0);
+                        let (c, d) = t(191.0, 273.0);
+                        let (e, f) = t(200.0, 282.0);
+                        pb.cubic_to(a, b, c, d, e, f);
+                        let (a, b) = t(209.0, 273.0);
+                        let (c, d) = t(235.0, 273.0);
+                        let (e, f) = t(246.0, 298.0);
+                        pb.cubic_to(a, b, c, d, e, f);
+                        pb.close();
+                        if let Some(p) = pb.finish() {
+                            canvas.fill(&p, &solid(0xFFEB5E6B), Transform::identity(), Some(&mmask));
+                            canvas.stroke(&p, outline, wdt(5.0));
+                        }
+                    }
+                    // four short rounded triangular teeth at the sides
+                    for tooth in [
+                        [(118.0f32, 232.0f32), (134.0, 259.0), (140.0, 264.0), (146.0, 258.0), (157.0, 237.0)],
+                        [(282.0, 232.0), (266.0, 259.0), (260.0, 264.0), (254.0, 258.0), (243.0, 237.0)],
+                        [(134.0, 288.0), (146.0, 266.0), (151.0, 262.0), (156.0, 267.0), (166.0, 294.0)],
+                        [(266.0, 288.0), (254.0, 266.0), (249.0, 262.0), (244.0, 267.0), (234.0, 294.0)],
+                    ] {
+                        let mut pb = PathBuilder::new();
+                        let (x0, y0) = t(tooth[0].0, tooth[0].1);
+                        pb.move_to(x0, y0);
+                        let (a, b) = t(tooth[1].0, tooth[1].1);
+                        pb.line_to(a, b);
+                        let (c, d) = t(tooth[2].0, tooth[2].1);
+                        let (e, f) = t(tooth[3].0, tooth[3].1);
+                        pb.quad_to(c, d, e, f);
+                        let (a, b) = t(tooth[4].0, tooth[4].1);
+                        pb.line_to(a, b);
+                        pb.close();
+                        if let Some(p) = pb.finish() {
+                            canvas.fill(&p, &solid(white_col), Transform::identity(), Some(&mmask));
+                            canvas.stroke(&p, outline, wdt(5.0));
+                        }
+                    }
+                    canvas.stroke(&mp, outline, wdt(8.0));
+                    for (x1, y1, x2, y2, x3, y3, x4, y4) in [(86.0f32, 234.0f32, 91.0f32, 222.0f32, 99.0f32, 218.0f32, 105.0f32, 220.0f32), (314.0, 234.0, 309.0, 222.0, 301.0, 218.0, 295.0, 220.0)] {
+                        let mut pb = PathBuilder::new();
+                        let (a, b) = t(x1, y1);
+                        let (c, d) = t(x2, y2);
+                        let (e, f) = t(x3, y3);
+                        let (g, h) = t(x4, y4);
+                        pb.move_to(a, b);
+                        pb.cubic_to(c, d, e, f, g, h);
+                        if let Some(p) = pb.finish() {
+                            canvas.stroke(&p, outline, wdt(6.0));
+                        }
+                    }
+                }
+        }
     }
-
     let _ = arms;
     canvas.pixmap
 }
@@ -702,6 +767,18 @@ mod tests {
         let c = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::Claw);
         let d = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None).with_quirk(1), 3, pal.body, pal.eye, BodyShape::Claw);
         assert_ne!(c.data(), d.data());
+    }
+
+    #[test]
+    fn omnom_mouth_variants_distinct() {
+        let pal = palette(6);
+        let base = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        for m in ["chew", "yawn"] {
+            let p = render_frame(FrameKey::new("open", 0, "normal", "stand", 0, false, Some(m)), 3, pal.body, pal.eye, BodyShape::OmNom);
+            assert_ne!(p.data(), base.data(), "{m} must differ from default mouth");
+        }
+        let sleep = render_frame(FrameKey::new("sleep", 0, "tuck", "tuck", 0, false, None), 3, pal.body, pal.eye, BodyShape::OmNom);
+        assert_ne!(sleep.data(), base.data());
     }
 
     #[test]
