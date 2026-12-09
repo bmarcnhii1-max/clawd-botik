@@ -13,6 +13,11 @@ pub struct Phrases {
     pub dream: &'static [&'static str],
     pub jump: &'static [&'static str],
     pub ai_off: &'static [&'static str],
+    pub eat: &'static [&'static str],
+    pub dance: &'static [&'static str],
+    pub yawn: &'static [&'static str],
+    pub sneeze: &'static [&'static str],
+    pub love: &'static [&'static str],
 }
 
 static RU: Phrases = Phrases {
@@ -57,6 +62,11 @@ static RU: Phrases = Phrases {
     ],
     jump: &["Хоп!", "Йе!", "Ура!"],
     ai_off: &["Сначала настрой меня в трее", "Мне нужен ключ, хозяин"],
+    eat: &["Ням-ням!", "Конфетка!", "Вкуснота ♥", "Ещё конфету!"],
+    dance: &["Танцую!", "Тра-ля-ля!", "Лучший бит!"],
+    yawn: &["Аааах…", "*зевает*", "Потягиваюсь…"],
+    sneeze: &["Апчхи!", "Будь здоров!", "Ап-чхи!"],
+    love: &["Обожаю тебя ♥", "Мур-мур!", "Ты лучший!"],
 };
 
 static UK: Phrases = Phrases {
@@ -101,6 +111,11 @@ static UK: Phrases = Phrases {
     ],
     jump: &["Гоп!", "Є!", "Ура!"],
     ai_off: &["Спочатку налаштуй мене в треї", "Мені потрібен ключ, господарю"],
+    eat: &["Ням-ням!", "Цукерка!", "Смакота ♥", "Ще цукерку!"],
+    dance: &["Танцюю!", "Тра-ля-ля!", "Найкращий біт!"],
+    yawn: &["Аааах…", "*позіхає*", "Потягуюся…"],
+    sneeze: &["Апчхи!", "Будь здоров!", "Ап-чхи!"],
+    love: &["Обожнюю тебе ♥", "Мур-мур!", "Ти найкращий!"],
 };
 
 static EN: Phrases = Phrases {
@@ -145,6 +160,11 @@ static EN: Phrases = Phrases {
     ],
     jump: &["Hop!", "Yay!", "Woohoo!"],
     ai_off: &["Configure me in the tray first", "I need a key, boss"],
+    eat: &["Nom nom!", "Candy!", "Yummy ♥", "More candy!"],
+    dance: &["Dancing!", "La la la!", "Best beat!"],
+    yawn: &["Aaah…", "*yawns*", "Stretching…"],
+    sneeze: &["Achoo!", "Bless me!", "Ah-choo!"],
+    love: &["Love you ♥", "Purr…", "You are the best!"],
 };
 
 pub static DEFAULT_PERSONA_RU: &str = "Ты Clawd — маленький пиксельный питомец, который живёт на рабочем столе Windows. Ты весёлый, дружелюбный и немного шутник. Отвечай кратко (1–2 предложения), на русском языке, без markdown.";
@@ -194,6 +214,18 @@ pub fn list_persona_presets(lang: &str) -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_phrase_categories_present() {
+        for lang in ["ru", "uk", "en"] {
+            let p = get_phrases(lang);
+            assert!(!p.eat.is_empty(), "eat missing for {lang}");
+            assert!(!p.dance.is_empty(), "dance missing for {lang}");
+            assert!(!p.yawn.is_empty(), "yawn missing for {lang}");
+            assert!(!p.sneeze.is_empty(), "sneeze missing for {lang}");
+            assert!(!p.love.is_empty(), "love missing for {lang}");
+        }
+    }
 
     fn keys(p: &Phrases) -> Vec<&str> {
         vec![
