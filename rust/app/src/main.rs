@@ -407,6 +407,9 @@ impl eframe::App for ClawdApp {
         let ctx = ui.ctx().clone();
         let ctx = &ctx;
         let now = self.now();
+        if let Some(hwnd) = self.hwnd {
+            platform::strip_outer_frame(hwnd);
+        }
         self.ppp = ctx.pixels_per_point();
         self.cursor_global = platform::global_cursor();
         let screen = self.work_area(ctx);
