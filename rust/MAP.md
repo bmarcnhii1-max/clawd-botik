@@ -6,7 +6,7 @@ animations and a better Om Nom body. Original stays in the repo root as referenc
 ## Status
 - Phase: parity + second change set complete (animations + Om Nom look)
 - Fallback rate: n/a (GUI app: no app-replay surface; see ADR-003)
-- Build: `cargo build` / `cargo test` (45 tests) / `cargo clippy` clean
+- Build: `cargo build` / `cargo test` (50 tests) / `cargo clippy` clean
 
 ## Units (state: open | claimed | done)
 | Unit | Rust module | State |
@@ -30,6 +30,11 @@ animations and a better Om Nom body. Original stays in the repo root as referenc
 - second change set: Om Nom horns/rounder body/eye highlights verified by
   screenshot; drag still exact (-90px synthetic) after all animation changes;
   eat/dance/yawn/sneeze/love logic pinned by unit tests (45 total)
+- Om Nom redrawn from user-supplied SVG (single-contour antenna+body, hind
+  paws, merged eyes, wide mouth with 4 side teeth): verified by screenshot at
+  sizes 1 and 0 against the SVG; overlay rim (DWM border+shadow from
+  egui-winit undecorated-shadow) fixed and pixel-verified flat (255) across
+  window edges over a white backdrop
 
 ## Open questions
 - (none)
