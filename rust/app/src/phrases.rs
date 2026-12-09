@@ -1,4 +1,4 @@
-//! Port of phrases.py - pet phrases and AI persona presets per language.
+//! Pet phrases and AI persona presets per language.
 
 pub struct Phrases {
     pub hello: &'static [&'static str],

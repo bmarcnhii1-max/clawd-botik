@@ -1,4 +1,4 @@
-//! Port of config.py - same config.json keys, defaults and coercion rules.
+//! Configuration: config.json keys, defaults and coercion rules.
 
 use std::collections::HashSet;
 use std::fs;
@@ -219,8 +219,8 @@ pub fn as_int(value: Option<&Value>, default: i64, low: i64, high: i64) -> i64 {
     if !n.is_finite() {
         return default;
     }
-    // Mirror Python int(float(x)) truncation; the cast saturates, and the
-    // clamp below then gives the same value Python's big int would.
+    // Mirror int(float(x)) truncation; the cast saturates, and the
+    // clamp below then gives the same value a big-int cast would.
     let mut n = n.trunc() as i64;
     if n < low { n = low; }
     if n > high { n = high; }

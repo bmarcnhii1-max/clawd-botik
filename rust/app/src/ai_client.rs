@@ -1,5 +1,5 @@
-//! Port of ai_client.py without Qt: settings resolution, response extraction
-//! and a background HTTP worker (ureq instead of requests).
+//! AI client: settings resolution, response extraction
+//! and a background HTTP worker (ureq).
 
 use std::sync::mpsc::Sender;
 
@@ -94,7 +94,7 @@ struct Attempt {
     conn_failed: bool,
 }
 
-#[allow(clippy::too_many_arguments)] // mirrors _attempt() in Python ai_client.py
+#[allow(clippy::too_many_arguments)] // mirrors the original _attempt() helper
 fn attempt(cfg: &Config, base: &str, key: &str, model: &str, local: bool, messages: &[Value], max_tokens: i64, t: &crate::i18n::Lang) -> Attempt {
     let mut out = Attempt { reply: String::new(), error: String::new(), conn_failed: false };
     let url = format!("{base}/chat/completions");

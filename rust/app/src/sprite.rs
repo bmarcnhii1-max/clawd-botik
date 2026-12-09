@@ -1,5 +1,5 @@
-//! Port of sprite.py - palettes, frame keys and procedural pixel rendering.
-//! QPainter is replaced by tiny-skia (same primitives: ellipse, rounded rect,
+//! Palettes, frame keys and procedural pixel rendering.
+//! Rendering uses tiny-skia (same primitives: ellipse, rounded rect,
 //! stroked arcs and lines, clip masks, rotation).
 
 use tiny_skia::{
@@ -634,7 +634,7 @@ pub fn apply_accessory(pixmap: &Pixmap, accessory: &str, unit: u32) -> Pixmap {
     canvas.pixmap
 }
 
-#[allow(dead_code)] // parity: defined in Python sprite.py as well, not called anywhere yet
+#[allow(dead_code)] // parity with the original implementation, not called anywhere yet
 pub fn list_custom_skins(skins_dir: &str) -> Vec<String> {
     let mut names = Vec::new();
     let Ok(entries) = std::fs::read_dir(skins_dir) else { return names };

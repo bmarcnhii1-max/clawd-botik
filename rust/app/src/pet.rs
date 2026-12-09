@@ -1,5 +1,5 @@
-//! Port of pet_window.py - the pet's state machine, physics, particles and AI
-//! pipeline, without any Qt. The app forwards input events and draws what the
+//! The pet's state machine, physics, particles and AI
+//! pipeline. The app forwards input events and draws what the
 //! pet reports; everything else lives here so it can be tested headless.
 
 use std::path::PathBuf;

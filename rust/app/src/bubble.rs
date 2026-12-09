@@ -1,4 +1,4 @@
-//! Port of bubble.py - speech bubble drawn with egui (same constants and clamping).
+//! Speech bubble drawn with egui (same constants and clamping).
 
 pub const PADDING_X: f32 = 12.0;
 pub const PADDING_Y: f32 = 8.0;
@@ -81,7 +81,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn clamp_ports_python() {
+    fn clamp_matches_spec() {
         assert_eq!(clamp(5.0, 10.0, 2.0), 10.0);
         assert_eq!(clamp(-1.0, 0.0, 10.0), 0.0);
         assert_eq!(clamp(11.0, 0.0, 10.0), 10.0);

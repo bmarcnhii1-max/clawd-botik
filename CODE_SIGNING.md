@@ -28,4 +28,4 @@ See [PRIVACY.md](PRIVACY.md).
 
 ## Status
 
-Application pending. The current v1.0.0 executable is not yet signed.
+Application pending. The current v1.1.0 executable is not yet signed.

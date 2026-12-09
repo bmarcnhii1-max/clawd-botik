@@ -1,4 +1,4 @@
-//! Port of dialogs.py - chat, pet settings and AI settings as egui windows
+//! Chat, pet settings and AI settings as egui windows
 //! shown in their own viewports.
 
 use std::sync::mpsc::{Receiver, channel};

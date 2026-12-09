@@ -12,4 +12,4 @@ To report a privacy issue, open an issue at:
 
 https://github.com/bmarcnhii1-max/clawd-botik/issues
 
-Last updated: 2026-10-21
+Last updated: 2026-12-09
