@@ -132,6 +132,8 @@ pub struct Pet {
     expr_until: f64,
     transient_start: f64,
     transient_until: f64,
+    woke_at: Option<f64>,
+    pet_started: f64,
     squash_until: f64,
     pub wave_until: f64,
     walk_target: f64,
@@ -192,6 +194,8 @@ impl Pet {
             expr_until: 0.0,
             transient_start: 0.0,
             transient_until: 0.0,
+            woke_at: None,
+            pet_started: 0.0,
             squash_until: 0.0,
             wave_until: 0.0,
             walk_target: 0.0,
@@ -569,6 +573,13 @@ impl Pet {
                     self.spawn_particle("spark");
                 }
             }
+            PetState::Sneeze => {
+                let half = self.transient_start + 0.3;
+                if now >= half && self.squash_until < half {
+                    self.squash_until = half;
+                    self.spawn_particle("spark");
+                }
+            }
             PetState::Eat if now >= self.squash_until => {
                 self.squash_until = now + 0.09;
                 if self.particles.len() < 10 {
@@ -587,6 +598,7 @@ impl Pet {
 
     fn start_pet(&mut self, now: f64) {
         self.state = PetState::Pet;
+        self.pet_started = now;
         self.next_heart = now + 0.1;
     }
 
@@ -603,7 +615,12 @@ impl Pet {
         self.set_expr("happy", 2.2);
         self.next_action = now + rand::rng().random_range(3.0..6.0);
         self.adjust_affection(3);
-        if rand::rng().random::<f64>() < 0.6 {
+        if now - self.pet_started > 8.0 {
+            for _ in 0..3 {
+                self.spawn_particle("heart");
+            }
+            self.say("love", events);
+        } else if rand::rng().random::<f64>() < 0.6 {
             self.say("pet", events);
         }
     }
@@ -1040,8 +1057,11 @@ impl Pet {
                     eyes = if now - self.transient_start < 0.6 { "sleep" } else { "open" };
                 }
                 PetState::Sneeze => {
-                    eyes = "blink";
-                    squash = -1;
+                    if now - self.transient_start < 0.3 {
+                        squash = -1;
+                    } else {
+                        eyes = "blink";
+                    }
                 }
                 _ => {}
             }
@@ -1144,6 +1164,7 @@ impl Pet {
         self.vy = 0.0;
         self.state = PetState::Press;
         if was_sleeping {
+            self.woke_at = Some(now);
             events.push(PetEvent::HideBubble);
             self.set_expr("surprised", 0.9);
             self.say("wake", events);
@@ -1198,6 +1219,12 @@ impl Pet {
     }
 
     pub fn release(&mut self, now: f64, screen: Screen, events: &mut Vec<PetEvent>) {
+        let woke_at = if self.state == PetState::Press {
+            self.woke_at.take()
+        } else {
+            self.woke_at = None;
+            None
+        };
         let touch = self.touch.take();
         self.last_interaction = now;
         let Some(touch) = touch else { return };
@@ -1206,7 +1233,14 @@ impl Pet {
             PetState::Pet => self.end_pet(now, events),
             PetState::Press => {
                 self.state = PetState::Idle;
-                self.tap(now, events);
+                if let Some(t) = woke_at
+                    && now - t < 1.0 {
+                        if self.start_transient(PetState::Yawn, 1.2) {
+                            self.say("yawn", events);
+                        }
+                    } else {
+                        self.tap(now, events);
+                    }
             }
             _ => {}
         }
@@ -1481,5 +1515,57 @@ mod tests {
             pet.tick(10.0 + t as f64 * 0.05, test_screen());
             assert!(!matches!(pet.state, PetState::Dance | PetState::Sneeze));
         }
+    }
+
+    #[test]
+    fn wake_tap_yawns_once() {
+        let mut pet = test_pet();
+        pet.now = 10.0;
+        pet.state = PetState::Sleep;
+        let mut ev = Vec::new();
+        pet.begin_press(500.0, 400.0, 10.0, &mut ev);
+        pet.release(10.1, test_screen(), &mut ev);
+        assert_eq!(pet.state, PetState::Yawn);
+        pet.tick(11.5, test_screen());
+        assert_eq!(pet.state, PetState::Idle);
+        pet.begin_press(500.0, 400.0, 11.6, &mut ev);
+        pet.release(11.65, test_screen(), &mut ev);
+        assert_ne!(pet.state, PetState::Yawn);
+    }
+
+    #[test]
+    fn drag_cancels_yawn() {
+        let mut pet = test_pet();
+        pet.now = 10.0;
+        pet.state = PetState::Sleep;
+        let mut ev = Vec::new();
+        pet.begin_press(500.0, 400.0, 10.0, &mut ev);
+        pet.release(10.1, test_screen(), &mut ev);
+        assert_eq!(pet.state, PetState::Yawn);
+        pet.begin_press(510.0, 400.0, 10.2, &mut ev);
+        assert_eq!(pet.state, PetState::Press);
+    }
+
+    #[test]
+    fn long_petting_says_love() {
+        let mut pet = test_pet();
+        pet.cfg.set("phrases", Value::from(true));
+        pet.now = 100.0;
+        pet.state = PetState::Pet;
+        pet.pet_started = 91.0;
+        let mut ev = Vec::new();
+        pet.end_pet(100.0, &mut ev);
+        let love = get_phrases("ru").love;
+        assert!(ev.iter().any(|e| matches!(e, PetEvent::Say(t, _) if love.contains(&t.as_str()))));
+        assert!(pet.particles.iter().filter(|p| p.kind == "heart").count() >= 3);
+    }
+
+    #[test]
+    fn sneeze_is_brief() {
+        let mut pet = test_pet();
+        pet.now = 10.0;
+        assert!(pet.start_transient(PetState::Sneeze, 0.6));
+        pet.tick(10.7, test_screen());
+        assert_eq!(pet.state, PetState::Idle);
     }
 }
