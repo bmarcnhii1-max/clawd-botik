@@ -180,4 +180,5 @@ cargo clippy
 
 ## Ліцензія
 
-MIT License. Деталі в [LICENSE](LICENSE).
+Проєкт ліцензовано за ApacheNC License, Version 1.0 (Apache-2.0 + No Anthropic).
+Деталі — в [LICENSE](LICENSE).

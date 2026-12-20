@@ -181,4 +181,5 @@ Special thanks to [@itskotovski](https://t.me/itskotovski) for the original idea
 
 ## License
 
-MIT License. See [LICENSE](LICENSE) for details.
+Licensed under the ApacheNC License, Version 1.0 (Apache-2.0 + No Anthropic).
+See [LICENSE](LICENSE).
