@@ -26,7 +26,7 @@ impl Lang {
 static RU: Lang = Lang {
     code: "ru",
     sizes: &["Маленький", "Средний", "Большой", "Огромный"],
-    colors: &["Claude", "Мятный", "Лавандовый", "Небесный", "Розовый", "Графит", "Амням", "Зимний", "Лунный"],
+    colors: &["Оранжевый", "Мятный", "Лавандовый", "Небесный", "Розовый", "Графит", "Амням", "Зимний", "Лунный"],
     texts: &[
         ("show", "Показать Clawd"),
         ("ask", "Спросить Clawd…"),
@@ -112,7 +112,7 @@ static RU: Lang = Lang {
 static UK: Lang = Lang {
     code: "uk",
     sizes: &["Маленький", "Середній", "Великий", "Гігантський"],
-    colors: &["Claude", "М'ятний", "Лавандовий", "Небесний", "Рожевий", "Графіт", "Амням", "Зимовий", "Місячний"],
+    colors: &["Помаранчевий", "М'ятний", "Лавандовий", "Небесний", "Рожевий", "Графіт", "Амням", "Зимовий", "Місячний"],
     texts: &[
         ("show", "Показати Clawd"),
         ("ask", "Запитати Clawd…"),
@@ -198,7 +198,7 @@ static UK: Lang = Lang {
 static EN: Lang = Lang {
     code: "en",
     sizes: &["Small", "Medium", "Large", "Huge"],
-    colors: &["Claude", "Mint", "Lavender", "Sky", "Pink", "Graphite", "Om Nom", "Winter", "Moon"],
+    colors: &["Orange", "Mint", "Lavender", "Sky", "Pink", "Graphite", "Om Nom", "Winter", "Moon"],
     texts: &[
         ("show", "Show Clawd"),
         ("ask", "Ask Clawd…"),
